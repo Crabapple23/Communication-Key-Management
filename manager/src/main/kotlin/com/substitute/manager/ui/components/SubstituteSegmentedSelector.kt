@@ -38,7 +38,7 @@ fun <T> SubstituteSegmentedSelector(
     items: List<T>,
     selectedItem: T,
     onItemSelected: (T) -> Unit,
-    itemLabel: (T) -> String,
+    itemLabel: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     itemHeight: Dp = AppSpacing.selectorItemHeight
 ) {
