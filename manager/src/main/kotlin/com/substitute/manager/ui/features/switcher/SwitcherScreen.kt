@@ -125,7 +125,7 @@ fun SwitcherScreen(
                             strokeWidth = 2.5.dp
                         )
                     } else {
-                        IconButton(onClick = { viewModel.refresh() }) {
+                        IconButton(onClick = { viewModel.refresh(force = true) }) {
                             Icon(
                                 imageVector = Icons.Rounded.Refresh,
                                 contentDescription = stringResource(R.string.refresh)

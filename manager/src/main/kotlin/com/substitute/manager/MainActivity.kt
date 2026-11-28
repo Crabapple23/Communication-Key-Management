@@ -75,9 +75,9 @@ class MainActivity : ComponentActivity() {
         if (requestCode == PrivilegeExecutor.SHIZUKU_PERMISSION_REQUEST_CODE &&
             grantResult == PackageManager.PERMISSION_GRANTED
         ) {
-            switcherViewModel.refresh()
+            switcherViewModel.refresh(force = true)
         } else {
-            switcherViewModel.refresh()
+            switcherViewModel.refresh(force = true)
         }
     }
 

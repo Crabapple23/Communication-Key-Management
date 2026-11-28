@@ -13,9 +13,6 @@
         <intent>
             <action android:name="android.service.credentials.CredentialProviderService" />
         </intent>
-        <intent>
-            <action android:name="android.service.credentials.system.CredentialProviderService" />
-        </intent>
         <package android:name="moe.shizuku.privileged.api" />
     </queries>
 

@@ -13,6 +13,7 @@ import com.substitute.manager.privilege.PrivilegeMode
 import com.substitute.manager.privilege.PrivilegeStatus
 import com.substitute.manager.ui.theme.ThemePreferences
 import com.substitute.manager.util.AppLogger
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -43,14 +44,23 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<SwitcherUiState> = _uiState.asStateFlow()
 
+    private var refreshJob: Job? = null
+    private var lastRefreshTimeMs: Long = 0L
+
     init {
-        refresh()
+        refresh(force = true)
     }
 
-    fun refresh() {
+    fun refresh(force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && refreshJob?.isActive == true) return
+        if (!force && now - lastRefreshTimeMs < 400L) return
+        lastRefreshTimeMs = now
+
         val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
-        viewModelScope.launch {
+        refreshJob?.cancel()
+        refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, privilegeMode = mode) }
 
             val status = PrivilegeExecutor.checkStatus(mode)

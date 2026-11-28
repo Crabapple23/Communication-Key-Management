@@ -94,7 +94,6 @@ object CredentialRepository {
     const val KEY_AUTOFILL_SERVICE = "autofill_service"
 
     private const val ACTION_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.CredentialProviderService"
-    private const val ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.system.CredentialProviderService"
     private const val ACTION_AUTOFILL_SERVICE = "android.service.autofill.AutofillService"
     private const val ACTION_CREDENTIAL_PROVIDER_SETTINGS = "android.settings.CREDENTIAL_PROVIDER"
 
@@ -109,8 +108,7 @@ object CredentialRepository {
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
 
-            val localPasskeys = queryLocalServices(pm, ACTION_CREDENTIAL_PROVIDER_SERVICE) +
-                queryLocalServices(pm, ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE)
+            val localPasskeys = queryLocalServices(pm, ACTION_CREDENTIAL_PROVIDER_SERVICE)
             val localPasswords = queryLocalServices(pm, ACTION_AUTOFILL_SERVICE)
 
             AppLogger.log(
@@ -124,8 +122,6 @@ object CredentialRepository {
 
             if (privilegeMode != null) {
                 privilegedPasskeys += queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE)
-                privilegedPasskeys += queryPrivilegedServices(pm, privilegeMode, ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE)
-                privilegedPasskeys += queryDumpsysCredentialProviders(pm, privilegeMode)
                 privilegedPasswords += queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE)
             }
 
