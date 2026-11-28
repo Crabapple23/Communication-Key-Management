@@ -1,14 +1,13 @@
 subprojects {
     plugins.withId("com.android.base") {
         android {
-            compileSdk = 37
-            ndkVersion = "29.0.13113456"
-            
+            compileSdk = 36
+
             defaultConfig {
                 minSdk = 24
-                targetSdk = 37
+                targetSdk = 36
             }
-            
+
             compileOptions {
                 sourceCompatibility = JavaVersion.VERSION_21
                 targetCompatibility = JavaVersion.VERSION_21
@@ -17,9 +16,7 @@ subprojects {
     }
 }
 
-apply from: 'api/manifest.gradle'
-
 ext {
-    versionCode = 101000
-    versionName = "1.1"
+    versionCode = 100000
+    versionName = "1.0.0"
 }

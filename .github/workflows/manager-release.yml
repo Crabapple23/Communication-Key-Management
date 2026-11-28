@@ -1,4 +1,4 @@
-name: Manager Release
+name: Substitute Release
 
 on:
   workflow_dispatch:
@@ -8,7 +8,7 @@ on:
 
 jobs:
   build-release:
-    name: Build Manager Release
+    name: Build Substitute Release
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -16,8 +16,6 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-        with:
-          submodules: true
 
       - name: Setup JDK 21
         uses: actions/setup-java@v4
@@ -29,9 +27,6 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
         with:
-          # setup-android@v3 默认安装 'tools' 包，该包已被 Google 从 SDK 仓库
-          # 下架，导致 sdkmanager 以 "Failed to find package 'tools'" 退出 1。
-          # v4 已把 'tools' 从默认包列表移除，这里再显式限定一次以免回归。
           packages: 'platform-tools'
 
       - name: Accept Android SDK licenses
@@ -41,8 +36,6 @@ jobs:
         run: |
           sdkmanager "build-tools;36.0.0"
           sdkmanager "platforms;android-36"
-          sdkmanager "platforms;android-37.0"
-          sdkmanager "ndk;29.0.13113456"
 
       - name: Restore signing config
         env:
@@ -51,31 +44,27 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ]; then
-            echo "::error::Missing Android signing secrets"
-            exit 1
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
+            mkdir -p "$RUNNER_TEMP/keystore"
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/key.bin"
+            {
+              echo "KEYSTORE_FILE=$RUNNER_TEMP/keystore/key.bin"
+              echo "KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
+              echo "KEYSTORE_ALIAS=$ANDROID_KEY_ALIAS"
+              echo "KEYSTORE_ALIAS_PASSWORD=$ANDROID_KEY_PASSWORD"
+            } > signing.properties
           fi
-
-          mkdir -p "$RUNNER_TEMP/keystore"
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/keystore/key.bin"
-
-          {
-            echo "KEYSTORE_FILE=$RUNNER_TEMP/keystore/key.bin"
-            echo "KEYSTORE_PASSWORD=$ANDROID_KEYSTORE_PASSWORD"
-            echo "KEYSTORE_ALIAS=$ANDROID_KEY_ALIAS"
-            echo "KEYSTORE_ALIAS_PASSWORD=$ANDROID_KEY_PASSWORD"
-          } > signing.properties
 
       - name: Make gradlew executable
         run: chmod +x gradlew
 
-      - name: Build Manager release APK
+      - name: Build Substitute Release APK
         run: ./gradlew :manager:assembleRelease --stacktrace --no-daemon
 
       - name: Upload release artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: stellar-manager-release
+          name: substitute-release
           path: |
             out/apk/*.apk
             out/mapping/*.txt

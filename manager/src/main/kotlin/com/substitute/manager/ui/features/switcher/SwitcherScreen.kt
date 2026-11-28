@@ -1,0 +1,478 @@
+package com.substitute.manager.ui.features.switcher
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.substitute.manager.R
+import com.substitute.manager.credential.CredentialRepository
+import com.substitute.manager.credential.ServiceProviderInfo
+import com.substitute.manager.credential.UnifiedAppCandidate
+import com.substitute.manager.privilege.ActiveBackend
+import com.substitute.manager.privilege.PrivilegeStatus
+import com.substitute.manager.ui.components.GroupedActionRow
+import com.substitute.manager.ui.components.GroupedCard
+import com.substitute.manager.ui.components.GroupedCardDivider
+import com.substitute.manager.ui.components.SubstituteDialog
+import com.substitute.manager.ui.theme.AppSpacing
+
+private enum class ActiveDialog {
+    NONE,
+    PASSKEY_PICKER,
+    PASSWORD_PICKER,
+    UNIFY_PICKER,
+    CONFIRM_CLEAR_ALL
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SwitcherScreen(
+    viewModel: SwitcherViewModel
+) {
+    val uiState by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+
+    var activeDialog by remember { mutableStateOf(ActiveDialog.NONE) }
+
+    LaunchedEffect(uiState.message) {
+        val msg = uiState.message
+        if (!msg.isNullOrBlank()) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.consumeMessage()
+        }
+    }
+
+    val isReady = uiState.privilegeStatus is PrivilegeStatus.Ready
+    val passkeySubtitle = when {
+        !uiState.snapshot.hasReadFromSystem -> stringResource(R.string.status_not_read)
+        else -> uiState.snapshot.resolvePasskeyDisplay() ?: stringResource(R.string.status_none)
+    }
+    val passwordSubtitle = when {
+        !uiState.snapshot.hasReadFromSystem -> stringResource(R.string.status_not_read)
+        else -> uiState.snapshot.resolvePasswordDisplay() ?: stringResource(R.string.status_none)
+    }
+
+    fun requirePrivilegeOrOpen(target: ActiveDialog) {
+        when (uiState.privilegeStatus) {
+            is PrivilegeStatus.Ready -> activeDialog = target
+            is PrivilegeStatus.ShizukuPermissionRequired -> viewModel.requestShizukuPermission()
+            is PrivilegeStatus.Unavailable -> viewModel.refresh()
+        }
+    }
+
+    Scaffold(
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.app_name),
+                        fontWeight = FontWeight.Bold
+                    )
+                },
+                actions = {
+                    if (uiState.isLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 16.dp)
+                                .size(22.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                    } else {
+                        IconButton(onClick = { viewModel.refresh() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = stringResource(R.string.refresh)
+                            )
+                        }
+                    }
+                },
+                scrollBehavior = scrollBehavior
+            )
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) }
+    ) { innerPadding ->
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding),
+            contentPadding = PaddingValues(
+                start = AppSpacing.screenHorizontalPadding,
+                end = AppSpacing.screenHorizontalPadding,
+                top = 8.dp,
+                bottom = AppSpacing.screenBottomPadding
+            ),
+            verticalArrangement = Arrangement.spacedBy(AppSpacing.sectionSpacing)
+        ) {
+            item(key = "privilege_status") {
+                PrivilegeStatusCard(
+                    status = uiState.privilegeStatus,
+                    onClick = {
+                        when (uiState.privilegeStatus) {
+                            is PrivilegeStatus.ShizukuPermissionRequired -> viewModel.requestShizukuPermission()
+                            else -> viewModel.refresh()
+                        }
+                    }
+                )
+            }
+
+            item(key = "providers_group") {
+                GroupedCard {
+                    GroupedActionRow(
+                        icon = Icons.Rounded.Settings,
+                        title = stringResource(R.string.passkey_provider_title),
+                        subtitle = passkeySubtitle,
+                        onClick = { requirePrivilegeOrOpen(ActiveDialog.PASSKEY_PICKER) }
+                    )
+                    GroupedCardDivider()
+                    GroupedActionRow(
+                        icon = Icons.Rounded.Settings,
+                        title = stringResource(R.string.password_manager_title),
+                        subtitle = passwordSubtitle,
+                        onClick = { requirePrivilegeOrOpen(ActiveDialog.PASSWORD_PICKER) }
+                    )
+                }
+            }
+
+            item(key = "actions_group") {
+                GroupedCard {
+                    GroupedActionRow(
+                        icon = Icons.Rounded.Link,
+                        title = stringResource(R.string.unify_single_app_title),
+                        subtitle = stringResource(R.string.unify_single_app_subtitle),
+                        onClick = { requirePrivilegeOrOpen(ActiveDialog.UNIFY_PICKER) }
+                    )
+                    GroupedCardDivider()
+                    GroupedActionRow(
+                        icon = Icons.Rounded.DeleteSweep,
+                        title = stringResource(R.string.clear_all_title),
+                        subtitle = stringResource(R.string.clear_all_subtitle),
+                        onClick = { requirePrivilegeOrOpen(ActiveDialog.CONFIRM_CLEAR_ALL) }
+                    )
+                    GroupedCardDivider()
+                    GroupedActionRow(
+                        icon = Icons.Rounded.Settings,
+                        title = stringResource(R.string.open_system_settings_title),
+                        subtitle = stringResource(R.string.open_system_settings_subtitle),
+                        onClick = { CredentialRepository.openSystemCredentialSettings(context) }
+                    )
+                }
+            }
+
+            if (!isReady) {
+                item(key = "privilege_tip") {
+                    Text(
+                        text = stringResource(R.string.privilege_footer_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 8.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    when (activeDialog) {
+        ActiveDialog.PASSKEY_PICKER -> {
+            ProviderPickerDialog(
+                title = stringResource(R.string.passkey_provider_title),
+                providers = uiState.snapshot.passkeyProviders,
+                currentFlatten = uiState.snapshot.currentPasskeyRaw?.split(":")?.firstOrNull()?.trim(),
+                emptyHint = stringResource(R.string.no_passkey_providers_found),
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onSelect = { selected ->
+                    activeDialog = ActiveDialog.NONE
+                    viewModel.setPasskeyProvider(selected)
+                }
+            )
+        }
+
+        ActiveDialog.PASSWORD_PICKER -> {
+            ProviderPickerDialog(
+                title = stringResource(R.string.password_manager_title),
+                providers = uiState.snapshot.passwordProviders,
+                currentFlatten = uiState.snapshot.currentPasswordRaw?.trim(),
+                emptyHint = stringResource(R.string.no_password_managers_found),
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onSelect = { selected ->
+                    activeDialog = ActiveDialog.NONE
+                    viewModel.setPasswordManager(selected)
+                }
+            )
+        }
+
+        ActiveDialog.UNIFY_PICKER -> {
+            val candidates = remember(uiState.snapshot) {
+                uiState.snapshot.buildUnifiedCandidates()
+            }
+            UnifiedAppPickerDialog(
+                candidates = candidates,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onSelect = { candidate ->
+                    activeDialog = ActiveDialog.NONE
+                    viewModel.unifyToApp(candidate)
+                }
+            )
+        }
+
+        ActiveDialog.CONFIRM_CLEAR_ALL -> {
+            SubstituteDialog(
+                onDismissRequest = { activeDialog = ActiveDialog.NONE },
+                title = stringResource(R.string.clear_all_title),
+                confirmText = stringResource(R.string.clear_confirm),
+                onConfirm = {
+                    activeDialog = ActiveDialog.NONE
+                    viewModel.clearAll()
+                }
+            ) {
+                Text(
+                    text = stringResource(R.string.clear_all_confirm_message),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        ActiveDialog.NONE -> Unit
+    }
+}
+
+@Composable
+private fun PrivilegeStatusCard(
+    status: PrivilegeStatus,
+    onClick: () -> Unit
+) {
+    val icon = when (status) {
+        is PrivilegeStatus.Ready -> Icons.Rounded.VerifiedUser
+        is PrivilegeStatus.ShizukuPermissionRequired -> Icons.Rounded.Key
+        is PrivilegeStatus.Unavailable -> Icons.Rounded.WarningAmber
+    }
+    val title = when (status) {
+        is PrivilegeStatus.Ready -> when (status.backend) {
+            ActiveBackend.SHIZUKU -> stringResource(R.string.privilege_ready_shizuku)
+            ActiveBackend.ROOT -> stringResource(R.string.privilege_ready_root)
+        }
+        is PrivilegeStatus.ShizukuPermissionRequired -> stringResource(R.string.privilege_request_shizuku_title)
+        is PrivilegeStatus.Unavailable -> stringResource(R.string.privilege_unavailable_title)
+    }
+    val subtitle = when (status) {
+        is PrivilegeStatus.Ready -> stringResource(R.string.privilege_ready_subtitle)
+        is PrivilegeStatus.ShizukuPermissionRequired -> stringResource(R.string.privilege_request_shizuku_subtitle)
+        is PrivilegeStatus.Unavailable -> stringResource(R.string.privilege_unavailable_subtitle)
+    }
+    val containerColor = when (status) {
+        is PrivilegeStatus.Ready -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+        is PrivilegeStatus.ShizukuPermissionRequired -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f)
+        is PrivilegeStatus.Unavailable -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.45f)
+    }
+    val iconBg = when (status) {
+        is PrivilegeStatus.Ready -> MaterialTheme.colorScheme.primaryContainer
+        is PrivilegeStatus.ShizukuPermissionRequired -> MaterialTheme.colorScheme.secondaryContainer
+        is PrivilegeStatus.Unavailable -> MaterialTheme.colorScheme.errorContainer
+    }
+    val iconTint = when (status) {
+        is PrivilegeStatus.Ready -> MaterialTheme.colorScheme.onPrimaryContainer
+        is PrivilegeStatus.ShizukuPermissionRequired -> MaterialTheme.colorScheme.onSecondaryContainer
+        is PrivilegeStatus.Unavailable -> MaterialTheme.colorScheme.onErrorContainer
+    }
+
+    GroupedCard(containerColor = containerColor) {
+        GroupedActionRow(
+            icon = icon,
+            title = title,
+            subtitle = subtitle,
+            onClick = onClick,
+            iconContainerColor = iconBg,
+            iconColor = iconTint
+        )
+    }
+}
+
+@Composable
+private fun ProviderPickerDialog(
+    title: String,
+    providers: List<ServiceProviderInfo>,
+    currentFlatten: String?,
+    emptyHint: String,
+    onDismiss: () -> Unit,
+    onSelect: (ServiceProviderInfo?) -> Unit
+) {
+    SubstituteDialog(
+        onDismissRequest = onDismiss,
+        title = title,
+        dismissText = stringResource(R.string.close),
+        onConfirm = null
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            SelectionRow(
+                title = stringResource(R.string.status_none),
+                subtitle = stringResource(R.string.option_none_subtitle),
+                selected = currentFlatten.isNullOrBlank(),
+                onClick = { onSelect(null) }
+            )
+
+            if (providers.isEmpty()) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = emptyHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                providers.forEach { provider ->
+                    val isSelected = currentFlatten == provider.flatten ||
+                        currentFlatten == provider.componentName.flattenToShortString()
+                    SelectionRow(
+                        title = provider.displayName,
+                        subtitle = provider.packageName,
+                        selected = isSelected,
+                        onClick = { onSelect(provider) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun UnifiedAppPickerDialog(
+    candidates: List<UnifiedAppCandidate>,
+    onDismiss: () -> Unit,
+    onSelect: (UnifiedAppCandidate) -> Unit
+) {
+    SubstituteDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.unify_single_app_title),
+        dismissText = stringResource(R.string.close),
+        onConfirm = null
+    ) {
+        if (candidates.isEmpty()) {
+            Text(
+                text = stringResource(R.string.no_unified_apps_found),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                candidates.forEach { candidate ->
+                    val capability = when {
+                        candidate.supportsBoth -> stringResource(R.string.capability_both)
+                        candidate.passkeyProvider != null -> stringResource(R.string.capability_passkey_only)
+                        else -> stringResource(R.string.capability_password_only)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onSelect(candidate) }
+                            .padding(vertical = 10.dp, horizontal = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AdminPanelSettings,
+                            contentDescription = null,
+                            tint = if (candidate.supportsBoth) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                            modifier = Modifier.size(22.dp)
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = candidate.appName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = "$capability · ${candidate.packageName}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionRow(
+    title: String,
+    subtitle: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        RadioButton(
+            selected = selected,
+            onClick = onClick
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyLarge,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+    }
+}

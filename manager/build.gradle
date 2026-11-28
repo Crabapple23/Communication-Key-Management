@@ -1,39 +1,24 @@
-import com.android.build.gradle.internal.tasks.CompileArtProfileTask
-
-import java.nio.file.Paths
 import java.util.Properties
 
 plugins {
     id('com.android.application')
     id('org.jetbrains.kotlin.android')
     id('org.jetbrains.kotlin.plugin.compose')
-    id('com.google.devtools.ksp')
-    id('dev.rikka.tools.refine')
-    id('dev.rikka.tools.autoresconfig')
 }
+
 android {
-    namespace 'roro.stellar.manager'
+    namespace 'com.substitute.manager'
+
     defaultConfig {
-        applicationId "roro.stellar.manager"
+        applicationId "com.substitute.manager"
         versionCode rootProject.ext.versionCode
         versionName rootProject.ext.versionName
-
-        ndk {
-            abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
-        }
-
-        externalNativeBuild {
-            cmake {
-                arguments '-DANDROID_STL=none'
-                abiFilters 'armeabi-v7a', 'arm64-v8a', 'x86', 'x86_64'
-            }
-        }
     }
 
     buildFeatures {
         buildConfig true
-        prefab true
         compose true
+        aidl true
     }
 
     def signingPropsFile = rootProject.file("signing.properties")
@@ -67,23 +52,13 @@ android {
             signingConfig hasReleaseSigning ? signingConfigs.sign : signingConfigs.debug
             minifyEnabled true
             shrinkResources true
-            proguardFiles 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
-    externalNativeBuild {
-        cmake {
-            path 'src/main/jni/CMakeLists.txt'
-            version = "3.22.1+"
-        }
-    }
-
-    packagingOptions {
+    packaging {
         resources {
-            excludes += ['/META-INF/**']
-        }
-        jniLibs {
-            useLegacyPackaging = true
+            excludes += ['/META-INF/{AL2.0,LGPL2.1}']
         }
     }
 
@@ -92,34 +67,9 @@ android {
     }
 }
 
-autoResConfig {
-    generatedClassFullName = "roro.stellar.manager.StellarLocales"
-    generateRes = false
-    generatedArrayFirstItem = "SYSTEM"
-    generateLocaleConfig = true
-}
-def collapseReleaseResourceNames = task('collapseReleaseResourceNames').doLast {
-    def aapt2 = Paths.get(project.android.sdkDirectory.path, 'build-tools', project.android.buildToolsVersion, 'aapt2')
-    def zip = Paths.get(project.buildDir.path, 'intermediates',
-            'optimized_processed_res', 'release', 'optimizeReleaseResources', 'resources-release-optimize.ap_')
-    def optimized = new File("${zip}.opt")
-    def cmd = exec {
-        commandLine aapt2, 'optimize', '--collapse-resource-names',
-                '--resources-config-path', 'aapt2-resources.cfg',
-                '-o', optimized, zip
-        ignoreExitValue false
-    }
-    if (cmd.exitValue == 0) {
-        delete(zip)
-        optimized.renameTo("$zip")
-    }
-}
-afterEvaluate {
-    tasks.findByName('optimizeReleaseResources')?.finalizedBy(collapseReleaseResourceNames)
-}
 android.applicationVariants.configureEach { variant ->
     variant.outputs.configureEach {
-        outputFileName = "stellar-v${variant.versionName}-${variant.name}.apk"
+        outputFileName = "substitute-v${variant.versionName}-${variant.name}.apk"
 
         variant.assembleProvider.get().doLast {
             def outDir = new File(rootDir, "out")
@@ -140,26 +90,11 @@ android.applicationVariants.configureEach { variant ->
         }
     }
 }
-tasks.withType(CompileArtProfileTask.class).configureEach {
-    enabled = false
-}
 
-configurations.configureEach {
-    exclude group: 'androidx.profileinstaller', module: 'profileinstaller'
-}
 dependencies {
     implementation managerLibs.bundles.kotlinxCoroutines
-
-    implementation project(':server')
-    implementation project(':api')
-    implementation project(':provider')
-
-    implementation libs.hidden.compat
-    compileOnly libs.hidden.stub
-
     implementation managerLibs.bundles.core
     implementation managerLibs.bundles.lifecycle
-
     implementation managerLibs.material
 
     def composeBom = platform(managerLibs.composeBom)
@@ -168,20 +103,6 @@ dependencies {
     debugImplementation managerLibs.composeUiTooling
 
     implementation managerLibs.libsuCore
-
-    implementation managerLibs.bundles.nativeCrypto
-
-    implementation managerLibs.appiconloader
-
-    implementation managerLibs.okhttp
-
+    implementation managerLibs.bundles.shizuku
     implementation managerLibs.capsule
-
-    implementation managerLibs.composeMarkdown
-
-    implementation managerLibs.roomRuntime
-    implementation managerLibs.roomKtx
-    ksp managerLibs.roomCompiler
-    implementation managerLibs.gson
-    implementation managerLibs.workRuntimeKtx
 }
