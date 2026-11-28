@@ -3,11 +3,11 @@
     <cloud-backup>
         <include
             domain="sharedpref"
-            path="settings.xml" />
+            path="substitute_settings.xml" />
     </cloud-backup>
     <device-transfer>
         <include
             domain="sharedpref"
-            path="settings.xml" />
+            path="substitute_settings.xml" />
     </device-transfer>
 </data-extraction-rules>

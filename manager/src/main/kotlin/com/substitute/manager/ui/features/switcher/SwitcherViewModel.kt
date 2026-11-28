@@ -120,6 +120,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     fun setPasskeyProvider(provider: ServiceProviderInfo?) {
         val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = CredentialRepository.setPasskeyProvider(provider, mode)
@@ -137,6 +138,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     fun setPasswordManager(provider: ServiceProviderInfo?) {
         val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = CredentialRepository.setPasswordManager(provider, mode)
@@ -154,6 +156,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     fun unifyToApp(candidate: UnifiedAppCandidate) {
         val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = CredentialRepository.unifyToApp(candidate, mode)
@@ -169,6 +172,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     fun clearAll() {
         val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true) }
             val result = CredentialRepository.clearAll(mode)

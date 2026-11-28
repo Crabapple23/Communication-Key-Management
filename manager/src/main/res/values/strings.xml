@@ -29,7 +29,6 @@
     <string name="open_system_settings_subtitle">Manage passkeys and password autofill in system settings</string>
 
     <string name="privilege_ready_shizuku">Authorized via Shizuku</string>
-    <string name="privilege_ready_root">Authorized via Root</string>
     <string name="privilege_ready_root_with_provider">Authorized via Root (%1$s)</string>
     <string name="privilege_ready_subtitle">Tap to re-read current system configuration</string>
     <string name="privilege_request_shizuku_title">Shizuku permission required</string>

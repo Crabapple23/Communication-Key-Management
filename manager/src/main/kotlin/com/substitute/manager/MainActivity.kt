@@ -1,6 +1,5 @@
 package com.substitute.manager
 
-import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -71,12 +70,8 @@ class MainActivity : ComponentActivity() {
         switcherViewModel.refresh()
     }
 
-    private val permissionResultListener = Shizuku.OnRequestPermissionResultListener { requestCode, grantResult ->
-        if (requestCode == PrivilegeExecutor.SHIZUKU_PERMISSION_REQUEST_CODE &&
-            grantResult == PackageManager.PERMISSION_GRANTED
-        ) {
-            switcherViewModel.refresh(force = true)
-        } else {
+    private val permissionResultListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
+        if (requestCode == PrivilegeExecutor.SHIZUKU_PERMISSION_REQUEST_CODE) {
             switcherViewModel.refresh(force = true)
         }
     }
@@ -124,7 +119,7 @@ private fun MainContent(switcherViewModel: SwitcherViewModel) {
             when (MainTab.entries[selectedTab]) {
                 MainTab.SWITCHER -> SwitcherScreen(viewModel = switcherViewModel)
                 MainTab.SETTINGS -> SettingsScreen(
-                    onPrivilegeModeChanged = { switcherViewModel.refresh() }
+                    onPrivilegeModeChanged = { switcherViewModel.refresh(force = true) }
                 )
             }
         }

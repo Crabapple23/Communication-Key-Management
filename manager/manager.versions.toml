@@ -6,7 +6,6 @@ lifecycle = "2.10.0"
 material = "1.13.0"
 composeBom = "2026.01.01"
 activityCompose = "1.12.3"
-navigationCompose = "2.9.7"
 coreSplashscreen = "1.0.1"
 libsuCore = "6.0.0"
 capsule = "2.1.0"
@@ -20,7 +19,6 @@ appcompat = { module = "androidx.appcompat:appcompat", version.ref = "appcompat"
 coreKtx = { module = "androidx.core:core-ktx", version.ref = "coreKtx" }
 lifecycleViewmodelKtx = { module = "androidx.lifecycle:lifecycle-viewmodel-ktx", version.ref = "lifecycle" }
 lifecycleViewmodelCompose = { module = "androidx.lifecycle:lifecycle-viewmodel-compose", version.ref = "lifecycle" }
-lifecycleRuntimeCompose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }
 coreSplashscreen = { module = "androidx.core:core-splashscreen", version.ref = "coreSplashscreen" }
 
 material = { module = "com.google.android.material:material", version.ref = "material" }
@@ -32,7 +30,6 @@ composeMaterial3 = { module = "androidx.compose.material3:material3" }
 activityCompose = { module = "androidx.activity:activity-compose", version.ref = "activityCompose" }
 composeMaterialIconsExtended = { module = "androidx.compose.material:material-icons-extended" }
 composeUiGraphics = { module = "androidx.compose.ui:ui-graphics" }
-navigationCompose = { module = "androidx.navigation:navigation-compose", version.ref = "navigationCompose" }
 composeUiTooling = { module = "androidx.compose.ui:ui-tooling" }
 
 libsuCore = { module = "com.github.topjohnwu.libsu:core", version.ref = "libsuCore" }
@@ -43,6 +40,6 @@ shizukuProvider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuk
 [bundles]
 kotlinxCoroutines = ["kotlinxCoroutinesCore", "kotlinxCoroutinesAndroid"]
 core = ["appcompat", "coreKtx", "coreSplashscreen"]
-lifecycle = ["lifecycleViewmodelKtx", "lifecycleViewmodelCompose", "lifecycleRuntimeCompose"]
-composeUi = ["composeUi", "composeUiToolingPreview", "composeMaterial3", "activityCompose", "composeMaterialIconsExtended", "composeUiGraphics", "navigationCompose"]
+lifecycle = ["lifecycleViewmodelKtx", "lifecycleViewmodelCompose"]
+composeUi = ["composeUi", "composeUiToolingPreview", "composeMaterial3", "activityCompose", "composeMaterialIconsExtended", "composeUiGraphics"]
 shizuku = ["shizukuApi", "shizukuProvider"]

@@ -102,7 +102,7 @@ fun SwitcherScreen(
         when (uiState.privilegeStatus) {
             is PrivilegeStatus.Ready -> activeDialog = target
             is PrivilegeStatus.ShizukuPermissionRequired -> viewModel.requestShizukuPermission()
-            is PrivilegeStatus.Unavailable -> viewModel.refresh()
+            is PrivilegeStatus.Unavailable -> viewModel.refresh(force = true)
         }
     }
 

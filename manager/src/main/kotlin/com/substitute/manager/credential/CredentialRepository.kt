@@ -337,33 +337,6 @@ object CredentialRepository {
         return extractComponents(out).map { buildProviderInfo(pm, it) }
     }
 
-    private suspend fun queryDumpsysCredentialProviders(
-        pm: PackageManager,
-        mode: PrivilegeMode
-    ): List<ServiceProviderInfo> {
-        val out = PrivilegeExecutor.execCommand(mode, "dumpsys", "credential")
-            .getOrElse { err ->
-                AppLogger.log(TAG, "dumpsys credential failed: ${err.message}")
-                ""
-            }
-        val snippet = out.lines()
-            .filter { line ->
-                line.contains("/") || line.contains("provider", ignoreCase = true) || line.contains("service", ignoreCase = true)
-            }
-            .take(25)
-            .joinToString(" | ")
-            .take(600)
-        AppLogger.log(TAG, "dumpsys credential snippet: ${snippet.ifEmpty { "<empty>" }}")
-        if (out.isBlank()) return emptyList()
-
-        return out.lines()
-            .filter { it.contains("/") }
-            .flatMap { extractComponents(it) }
-            .filterNot { it.packageName == "android" }
-            .distinctBy { it.flattenToString() }
-            .map { buildProviderInfo(pm, it) }
-    }
-
     private fun parseRawComponents(pm: PackageManager, raw: String?): List<ServiceProviderInfo> {
         if (raw.isNullOrBlank()) return emptyList()
         return raw.split(":")
