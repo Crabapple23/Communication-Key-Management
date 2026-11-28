@@ -91,7 +91,8 @@ object CredentialRepository {
     const val KEY_CREDENTIAL_SERVICE_PRIMARY = "credential_service_primary"
     const val KEY_AUTOFILL_SERVICE = "autofill_service"
 
-    private const val ACTION_CREDENTIAL_PROVIDER_SERVICE = "android.credentials.CredentialProviderService"
+    private const val ACTION_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.CredentialProviderService"
+    private const val ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.system.CredentialProviderService"
     private const val PERMISSION_BIND_CREDENTIAL_PROVIDER = "android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE"
     private const val ACTION_AUTOFILL_SERVICE = "android.service.autofill.AutofillService"
     private const val ACTION_CREDENTIAL_PROVIDER_SETTINGS = "android.settings.CREDENTIAL_PROVIDER"
@@ -99,11 +100,20 @@ object CredentialRepository {
     suspend fun loadInstalledProviders(context: Context): Pair<List<ServiceProviderInfo>, List<ServiceProviderInfo>> =
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
-            val passkeys = queryServices(
+            val standardPasskeys = queryServices(
                 pm = pm,
                 action = ACTION_CREDENTIAL_PROVIDER_SERVICE,
                 requiredPermission = PERMISSION_BIND_CREDENTIAL_PROVIDER
             )
+            val systemPasskeys = queryServices(
+                pm = pm,
+                action = ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE,
+                requiredPermission = null
+            )
+            val passkeys = (standardPasskeys + systemPasskeys)
+                .distinctBy { it.flatten }
+                .sortedBy { it.appName.lowercase() }
+
             val passwords = queryServices(
                 pm = pm,
                 action = ACTION_AUTOFILL_SERVICE,
@@ -223,20 +233,26 @@ object CredentialRepository {
     private fun queryServices(
         pm: PackageManager,
         action: String,
-        requiredPermission: String
+        requiredPermission: String?
     ): List<ServiceProviderInfo> {
         val intent = Intent(action)
+        val flags = PackageManager.GET_META_DATA or
+            PackageManager.MATCH_DIRECT_BOOT_AWARE or
+            PackageManager.MATCH_DIRECT_BOOT_UNAWARE
         val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(PackageManager.GET_META_DATA.toLong()))
+            pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
         } else {
             @Suppress("DEPRECATION")
-            pm.queryIntentServices(intent, PackageManager.GET_META_DATA)
+            pm.queryIntentServices(intent, flags)
         }
 
         return resolved
             .mapNotNull { info ->
                 val serviceInfo = info.serviceInfo ?: return@mapNotNull null
-                if (serviceInfo.permission != null && serviceInfo.permission != requiredPermission) {
+                if (requiredPermission != null &&
+                    serviceInfo.permission != null &&
+                    serviceInfo.permission != requiredPermission
+                ) {
                     return@mapNotNull null
                 }
                 val component = ComponentName(serviceInfo.packageName, serviceInfo.name)
