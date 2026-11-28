@@ -33,6 +33,11 @@ class CommandUserService() : ICommandService.Stub() {
         return runProcess("settings", "delete", "secure", key).success
     }
 
+    override fun execCommand(args: Array<out String>?): String {
+        if (args == null || args.isEmpty()) return ""
+        return runProcess(*args).stdout
+    }
+
     private data class ProcessResult(
         val success: Boolean,
         val stdout: String

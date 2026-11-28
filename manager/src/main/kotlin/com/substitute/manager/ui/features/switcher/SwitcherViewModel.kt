@@ -12,6 +12,7 @@ import com.substitute.manager.privilege.PrivilegeExecutor
 import com.substitute.manager.privilege.PrivilegeMode
 import com.substitute.manager.privilege.PrivilegeStatus
 import com.substitute.manager.ui.theme.ThemePreferences
+import com.substitute.manager.util.AppLogger
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
             _uiState.update { it.copy(isLoading = true, privilegeMode = mode) }
 
             val status = PrivilegeExecutor.checkStatus(mode)
+            AppLogger.log("SwitcherVM", "refresh status=$status mode=$mode")
             if (status is PrivilegeStatus.Ready) {
                 val readResult = CredentialRepository.readSnapshot(context, mode)
                 readResult.onSuccess { snapshot ->

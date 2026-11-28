@@ -1,6 +1,5 @@
 package com.substitute.manager.credential
 
-import android.Manifest
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -10,6 +9,7 @@ import android.os.Build
 import android.provider.Settings
 import com.substitute.manager.privilege.PrivilegeExecutor
 import com.substitute.manager.privilege.PrivilegeMode
+import com.substitute.manager.util.AppLogger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -87,48 +87,82 @@ data class CredentialSnapshot(
 
 object CredentialRepository {
 
+    private const val TAG = "CredentialRepo"
+
     const val KEY_CREDENTIAL_SERVICE = "credential_service"
     const val KEY_CREDENTIAL_SERVICE_PRIMARY = "credential_service_primary"
     const val KEY_AUTOFILL_SERVICE = "autofill_service"
 
     private const val ACTION_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.CredentialProviderService"
     private const val ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.system.CredentialProviderService"
-    private const val PERMISSION_BIND_CREDENTIAL_PROVIDER = "android.permission.BIND_CREDENTIAL_PROVIDER_SERVICE"
     private const val ACTION_AUTOFILL_SERVICE = "android.service.autofill.AutofillService"
     private const val ACTION_CREDENTIAL_PROVIDER_SETTINGS = "android.settings.CREDENTIAL_PROVIDER"
 
-    suspend fun loadInstalledProviders(context: Context): Pair<List<ServiceProviderInfo>, List<ServiceProviderInfo>> =
+    private val COMPONENT_REGEX = Regex("""([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/(\.?[a-zA-Z0-9_.$]+)""")
+
+    suspend fun loadInstalledProviders(
+        context: Context,
+        privilegeMode: PrivilegeMode? = null,
+        currentPasskeyRaw: String? = null,
+        currentPasswordRaw: String? = null
+    ): Pair<List<ServiceProviderInfo>, List<ServiceProviderInfo>> =
         withContext(Dispatchers.IO) {
             val pm = context.packageManager
-            val standardPasskeys = queryServices(
-                pm = pm,
-                action = ACTION_CREDENTIAL_PROVIDER_SERVICE,
-                requiredPermission = PERMISSION_BIND_CREDENTIAL_PROVIDER
+
+            val localPasskeys = queryLocalServices(pm, ACTION_CREDENTIAL_PROVIDER_SERVICE) +
+                queryLocalServices(pm, ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE)
+            val localPasswords = queryLocalServices(pm, ACTION_AUTOFILL_SERVICE)
+
+            AppLogger.log(
+                TAG,
+                "Local PM query -> passkeys=${localPasskeys.size} ${localPasskeys.map { it.flatten }}, " +
+                    "passwords=${localPasswords.size} ${localPasswords.map { it.flatten }}"
             )
-            val systemPasskeys = queryServices(
-                pm = pm,
-                action = ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE,
-                requiredPermission = null
-            )
-            val passkeys = (standardPasskeys + systemPasskeys)
+
+            val privilegedPasskeys = mutableListOf<ServiceProviderInfo>()
+            val privilegedPasswords = mutableListOf<ServiceProviderInfo>()
+
+            if (privilegeMode != null) {
+                privilegedPasskeys += queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE)
+                privilegedPasskeys += queryPrivilegedServices(pm, privilegeMode, ACTION_SYSTEM_CREDENTIAL_PROVIDER_SERVICE)
+                privilegedPasskeys += queryDumpsysCredentialProviders(pm, privilegeMode)
+                privilegedPasswords += queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE)
+            }
+
+            val currentPasskeyEntries = parseRawComponents(pm, currentPasskeyRaw)
+            val currentPasswordEntries = parseRawComponents(pm, currentPasswordRaw)
+
+            val mergedPasskeys = (localPasskeys + privilegedPasskeys + currentPasskeyEntries)
                 .distinctBy { it.flatten }
                 .sortedBy { it.appName.lowercase() }
 
-            val passwords = queryServices(
-                pm = pm,
-                action = ACTION_AUTOFILL_SERVICE,
-                requiredPermission = Manifest.permission.BIND_AUTOFILL_SERVICE
+            val mergedPasswords = (localPasswords + privilegedPasswords + currentPasswordEntries)
+                .distinctBy { it.flatten }
+                .sortedBy { it.appName.lowercase() }
+
+            AppLogger.log(
+                TAG,
+                "Merged providers -> passkeys=${mergedPasskeys.size} ${mergedPasskeys.map { it.flatten }}, " +
+                    "passwords=${mergedPasswords.size} ${mergedPasswords.map { it.flatten }}"
             )
-            passkeys to passwords
+
+            mergedPasskeys to mergedPasswords
         }
 
     suspend fun readSnapshot(context: Context, mode: PrivilegeMode): Result<CredentialSnapshot> =
         withContext(Dispatchers.IO) {
-            val (passkeys, passwords) = loadInstalledProviders(context)
+            AppLogger.log(TAG, "readSnapshot start (mode=$mode)")
 
             val primaryPasskeyResult = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
             val enabledPasskeyResult = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
             val passwordResult = PrivilegeExecutor.getSecureSetting(KEY_AUTOFILL_SERVICE, mode)
+
+            AppLogger.log(
+                TAG,
+                "Secure settings -> primary=${primaryPasskeyResult.getOrNull()} (err=${primaryPasskeyResult.exceptionOrNull()?.message}), " +
+                    "credential_service=${enabledPasskeyResult.getOrNull()} (err=${enabledPasskeyResult.exceptionOrNull()?.message}), " +
+                    "autofill_service=${passwordResult.getOrNull()} (err=${passwordResult.exceptionOrNull()?.message})"
+            )
 
             if (primaryPasskeyResult.isFailure && enabledPasskeyResult.isFailure && passwordResult.isFailure) {
                 return@withContext Result.failure(
@@ -144,6 +178,13 @@ object CredentialRepository {
 
             val currentPassword = passwordResult.getOrNull()?.takeIf { it.isNotBlank() }
 
+            val (passkeys, passwords) = loadInstalledProviders(
+                context = context,
+                privilegeMode = mode,
+                currentPasskeyRaw = currentPasskey,
+                currentPasswordRaw = currentPassword
+            )
+
             Result.success(
                 CredentialSnapshot(
                     hasReadFromSystem = true,
@@ -157,6 +198,7 @@ object CredentialRepository {
 
     suspend fun setPasskeyProvider(provider: ServiceProviderInfo?, mode: PrivilegeMode): Result<Unit> =
         withContext(Dispatchers.IO) {
+            AppLogger.log(TAG, "setPasskeyProvider -> ${provider?.flatten ?: "NONE"}")
             if (provider == null) {
                 val r1 = PrivilegeExecutor.deleteSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
                 val r2 = PrivilegeExecutor.deleteSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
@@ -172,6 +214,7 @@ object CredentialRepository {
 
     suspend fun setPasswordManager(provider: ServiceProviderInfo?, mode: PrivilegeMode): Result<Unit> =
         withContext(Dispatchers.IO) {
+            AppLogger.log(TAG, "setPasswordManager -> ${provider?.flatten ?: "NONE"}")
             if (provider == null) {
                 PrivilegeExecutor.deleteSecureSetting(KEY_AUTOFILL_SERVICE, mode)
             } else {
@@ -181,6 +224,10 @@ object CredentialRepository {
 
     suspend fun unifyToApp(candidate: UnifiedAppCandidate, mode: PrivilegeMode): Result<Unit> =
         withContext(Dispatchers.IO) {
+            AppLogger.log(
+                TAG,
+                "unifyToApp -> pkg=${candidate.packageName}, passkey=${candidate.passkeyProvider?.flatten}, password=${candidate.passwordProvider?.flatten}"
+            )
             candidate.passkeyProvider?.let {
                 val res = setPasskeyProvider(it, mode)
                 if (res.isFailure) return@withContext res
@@ -193,6 +240,7 @@ object CredentialRepository {
         }
 
     suspend fun clearAll(mode: PrivilegeMode): Result<Unit> = withContext(Dispatchers.IO) {
+        AppLogger.log(TAG, "clearAll")
         val r1 = PrivilegeExecutor.deleteSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
         val r2 = PrivilegeExecutor.deleteSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
         val r3 = PrivilegeExecutor.deleteSecureSetting(KEY_AUTOFILL_SERVICE, mode)
@@ -225,36 +273,37 @@ object CredentialRepository {
                 context.startActivity(intent)
                 true
             }.getOrDefault(false)
-            if (started) return true
+            if (started) {
+                AppLogger.log(TAG, "Opened system settings: ${intent.action}")
+                return true
+            }
         }
         return false
     }
 
-    private fun queryServices(
+    private fun queryLocalServices(
         pm: PackageManager,
-        action: String,
-        requiredPermission: String?
+        action: String
     ): List<ServiceProviderInfo> {
         val intent = Intent(action)
         val flags = PackageManager.GET_META_DATA or
             PackageManager.MATCH_DIRECT_BOOT_AWARE or
             PackageManager.MATCH_DIRECT_BOOT_UNAWARE
-        val resolved = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.queryIntentServices(intent, flags)
+        val resolved = runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                pm.queryIntentServices(intent, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+            } else {
+                @Suppress("DEPRECATION")
+                pm.queryIntentServices(intent, flags)
+            }
+        }.getOrElse { err ->
+            AppLogger.log(TAG, "Local queryIntentServices($action) error: ${err.message}")
+            emptyList()
         }
 
         return resolved
             .mapNotNull { info ->
                 val serviceInfo = info.serviceInfo ?: return@mapNotNull null
-                if (requiredPermission != null &&
-                    serviceInfo.permission != null &&
-                    serviceInfo.permission != requiredPermission
-                ) {
-                    return@mapNotNull null
-                }
                 val component = ComponentName(serviceInfo.packageName, serviceInfo.name)
                 val appLabel = runCatching {
                     pm.getApplicationLabel(serviceInfo.applicationInfo).toString()
@@ -271,6 +320,88 @@ object CredentialRepository {
                 )
             }
             .distinctBy { it.flatten }
-            .sortedBy { it.appName.lowercase() }
+    }
+
+    private suspend fun queryPrivilegedServices(
+        pm: PackageManager,
+        mode: PrivilegeMode,
+        action: String
+    ): List<ServiceProviderInfo> {
+        val out = PrivilegeExecutor.execCommand(
+            mode,
+            "cmd", "package", "query-services", "--brief", "-a", action
+        ).getOrElse { err ->
+            AppLogger.log(TAG, "cmd package query-services($action) failed: ${err.message}")
+            ""
+        }
+        val preview = out.trim().replace("\n", " | ").take(400)
+        AppLogger.log(TAG, "cmd package query-services($action) raw: ${preview.ifEmpty { "<empty>" }}")
+        if (out.isBlank()) return emptyList()
+
+        return extractComponents(out).map { buildProviderInfo(pm, it) }
+    }
+
+    private suspend fun queryDumpsysCredentialProviders(
+        pm: PackageManager,
+        mode: PrivilegeMode
+    ): List<ServiceProviderInfo> {
+        val out = PrivilegeExecutor.execCommand(mode, "dumpsys", "credential")
+            .getOrElse { err ->
+                AppLogger.log(TAG, "dumpsys credential failed: ${err.message}")
+                ""
+            }
+        val snippet = out.lines()
+            .filter { line ->
+                line.contains("/") || line.contains("provider", ignoreCase = true) || line.contains("service", ignoreCase = true)
+            }
+            .take(25)
+            .joinToString(" | ")
+            .take(600)
+        AppLogger.log(TAG, "dumpsys credential snippet: ${snippet.ifEmpty { "<empty>" }}")
+        if (out.isBlank()) return emptyList()
+
+        return out.lines()
+            .filter { it.contains("/") }
+            .flatMap { extractComponents(it) }
+            .filterNot { it.packageName == "android" }
+            .distinctBy { it.flattenToString() }
+            .map { buildProviderInfo(pm, it) }
+    }
+
+    private fun parseRawComponents(pm: PackageManager, raw: String?): List<ServiceProviderInfo> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return raw.split(":")
+            .mapNotNull { token -> ComponentName.unflattenFromString(token.trim()) }
+            .map { buildProviderInfo(pm, it) }
+    }
+
+    private fun extractComponents(text: String): List<ComponentName> {
+        return COMPONENT_REGEX.findAll(text)
+            .mapNotNull { match ->
+                val raw = "${match.groupValues[1]}/${match.groupValues[2]}"
+                ComponentName.unflattenFromString(raw)
+            }
+            .distinctBy { it.flattenToString() }
+            .toList()
+    }
+
+    private fun buildProviderInfo(pm: PackageManager, component: ComponentName): ServiceProviderInfo {
+        val pkg = component.packageName
+        val appLabel = runCatching {
+            val appInfo = pm.getApplicationInfo(pkg, 0)
+            pm.getApplicationLabel(appInfo).toString()
+        }.getOrDefault(pkg)
+
+        val svcLabel = runCatching {
+            val svcInfo = pm.getServiceInfo(component, 0)
+            svcInfo.loadLabel(pm).toString()
+        }.getOrDefault(appLabel)
+
+        return ServiceProviderInfo(
+            componentName = component,
+            packageName = pkg,
+            appName = appLabel,
+            serviceLabel = svcLabel
+        )
     }
 }

@@ -192,6 +192,27 @@ object PrivilegeExecutor {
             }
         }
 
+    suspend fun execCommand(mode: PrivilegeMode, vararg args: String): Result<String> =
+        withContext(Dispatchers.IO) {
+            val status = checkStatus(mode)
+            if (status !is PrivilegeStatus.Ready) {
+                return@withContext Result.failure(IllegalStateException("Privilege unavailable: $status"))
+            }
+
+            when (status.backend) {
+                ActiveBackend.SHIZUKU -> runCatching {
+                    val service = ensureShizukuService()
+                    service.execCommand(args) ?: ""
+                }
+
+                ActiveBackend.ROOT -> runCatching {
+                    val cmd = args.joinToString(" ") { escapeShellArg(it) }
+                    val result = Shell.cmd(cmd).exec()
+                    result.out.joinToString("\n")
+                }
+            }
+        }
+
     fun releaseShizukuService() {
         val conn = activeConnection
         cachedService = null

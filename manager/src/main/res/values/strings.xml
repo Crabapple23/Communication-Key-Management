@@ -73,4 +73,20 @@
     <string name="privilege_mode_root">Root</string>
 
     <string name="about_subtitle">Version %1$s · Passkey &amp; Password Manager Switcher</string>
+
+    <string name="log_view_title">Diagnostic logs</string>
+    <string name="log_view_subtitle">Inspect privilege, settings, and provider query logs</string>
+    <string name="log_copy_title">Copy logs</string>
+    <string name="log_copy_subtitle">Copy full diagnostic log to clipboard</string>
+    <string name="log_export_title">Export log file</string>
+    <string name="log_export_subtitle">Save diagnostic log as a .txt file</string>
+    <string name="log_clear_title">Clear logs</string>
+    <string name="log_clear_subtitle">Reset recorded diagnostic log entries</string>
+    <string name="log_copy_action">Copy</string>
+    <string name="log_export_action">Export .txt</string>
+    <string name="log_clear_action">Clear</string>
+    <string name="log_copied">Logs copied to clipboard</string>
+    <string name="log_cleared">Logs cleared</string>
+    <string name="log_export_success">Log file exported</string>
+    <string name="log_export_failed">Failed to export log: %1$s</string>
 </resources>

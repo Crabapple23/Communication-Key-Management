@@ -73,4 +73,20 @@
     <string name="privilege_mode_root">Root</string>
 
     <string name="about_subtitle">版本 %1$s · 通行密钥与密码管理器切换工具</string>
+
+    <string name="log_view_title">查看诊断日志</string>
+    <string name="log_view_subtitle">查看权限检测、系统读取与提供者扫描详情</string>
+    <string name="log_copy_title">复制日志</string>
+    <string name="log_copy_subtitle">一键复制完整诊断日志到剪贴板</string>
+    <string name="log_export_title">导出日志文件</string>
+    <string name="log_export_subtitle">保存完整诊断日志为 .txt 文件</string>
+    <string name="log_clear_title">清空日志</string>
+    <string name="log_clear_subtitle">清除当前已记录的诊断日志</string>
+    <string name="log_copy_action">复制</string>
+    <string name="log_export_action">导出 .txt</string>
+    <string name="log_clear_action">清空</string>
+    <string name="log_copied">已复制日志到剪贴板</string>
+    <string name="log_cleared">已清空日志</string>
+    <string name="log_export_success">日志文件导出成功</string>
+    <string name="log_export_failed">日志导出失败：%1$s</string>
 </resources>
