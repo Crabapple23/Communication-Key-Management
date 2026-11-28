@@ -30,11 +30,12 @@
 
     <string name="privilege_ready_shizuku">Authorized via Shizuku</string>
     <string name="privilege_ready_root">Authorized via Root</string>
+    <string name="privilege_ready_root_with_provider">Authorized via Root (%1$s)</string>
     <string name="privilege_ready_subtitle">Tap to re-read current system configuration</string>
     <string name="privilege_request_shizuku_title">Shizuku permission required</string>
     <string name="privilege_request_shizuku_subtitle">Tap to grant Shizuku access to Substitute</string>
     <string name="privilege_unavailable_title">Shizuku or Root unavailable</string>
-    <string name="privilege_unavailable_subtitle">Start Shizuku or grant Root permission, then tap to retry</string>
+    <string name="privilege_unavailable_subtitle">Start Shizuku, or grant Root in Magisk / KernelSU / APatch, then tap to retry</string>
     <string name="privilege_footer_hint">Requires Shizuku or Root authorization to read and switch system passkey and autofill providers.</string>
     <string name="shizuku_not_running_hint">Shizuku service is not running</string>
 

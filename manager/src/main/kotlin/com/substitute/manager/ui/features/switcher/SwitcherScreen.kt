@@ -156,7 +156,7 @@ fun SwitcherScreen(
                     onClick = {
                         when (uiState.privilegeStatus) {
                             is PrivilegeStatus.ShizukuPermissionRequired -> viewModel.requestShizukuPermission()
-                            else -> viewModel.refresh()
+                            else -> viewModel.refresh(force = true)
                         }
                     }
                 )
@@ -296,7 +296,10 @@ private fun PrivilegeStatusCard(
     val title = when (status) {
         is PrivilegeStatus.Ready -> when (status.backend) {
             ActiveBackend.SHIZUKU -> stringResource(R.string.privilege_ready_shizuku)
-            ActiveBackend.ROOT -> stringResource(R.string.privilege_ready_root)
+            ActiveBackend.ROOT -> stringResource(
+                R.string.privilege_ready_root_with_provider,
+                status.rootProvider?.displayName ?: "Root"
+            )
         }
         is PrivilegeStatus.ShizukuPermissionRequired -> stringResource(R.string.privilege_request_shizuku_title)
         is PrivilegeStatus.Unavailable -> stringResource(R.string.privilege_unavailable_title)

@@ -63,8 +63,8 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
         refreshJob = viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, privilegeMode = mode) }
 
-            val status = PrivilegeExecutor.checkStatus(mode)
-            AppLogger.log("SwitcherVM", "refresh status=$status mode=$mode")
+            val status = PrivilegeExecutor.checkStatus(mode, forceRetryRoot = force)
+            AppLogger.log("SwitcherVM", "refresh status=$status mode=$mode force=$force")
             if (status is PrivilegeStatus.Ready) {
                 val readResult = CredentialRepository.readSnapshot(context, mode)
                 readResult.onSuccess { snapshot ->
