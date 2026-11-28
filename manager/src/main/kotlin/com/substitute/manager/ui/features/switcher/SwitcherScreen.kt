@@ -1,7 +1,11 @@
 package com.substitute.manager.ui.features.switcher
 
+import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,6 +19,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AdminPanelSettings
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
@@ -39,15 +45,22 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.core.graphics.drawable.toBitmap
 import com.substitute.manager.R
 import com.substitute.manager.credential.CredentialRepository
 import com.substitute.manager.credential.ServiceProviderInfo
@@ -58,7 +71,62 @@ import com.substitute.manager.ui.components.GroupedActionRow
 import com.substitute.manager.ui.components.GroupedCard
 import com.substitute.manager.ui.components.GroupedCardDivider
 import com.substitute.manager.ui.components.SubstituteDialog
+import com.substitute.manager.ui.theme.AppShape
 import com.substitute.manager.ui.theme.AppSpacing
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.concurrent.ConcurrentHashMap
+
+private val appIconCache = ConcurrentHashMap<String, ImageBitmap>()
+
+private suspend fun loadAppIconBitmap(context: Context, packageName: String): ImageBitmap? {
+    appIconCache[packageName]?.let { return it }
+    return withContext(Dispatchers.IO) {
+        runCatching {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            drawable.toBitmap(width = 96, height = 96).asImageBitmap().also {
+                appIconCache[packageName] = it
+            }
+        }.getOrNull()
+    }
+}
+
+@Composable
+private fun AppPackageIcon(
+    packageName: String?,
+    fallbackIcon: ImageVector = Icons.Rounded.Apps
+) {
+    val context = LocalContext.current
+    val bitmap by produceState<ImageBitmap?>(initialValue = packageName?.let { appIconCache[it] }, key1 = packageName) {
+        value = if (packageName != null) loadAppIconBitmap(context, packageName) else null
+    }
+
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap!!,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .size(36.dp)
+                .clip(AppShape.shapes.iconSmall)
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(AppShape.shapes.iconSmall)
+                .background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = fallbackIcon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+}
 
 private enum class ActiveDialog {
     NONE,
@@ -356,6 +424,8 @@ private fun ProviderPickerDialog(
             SelectionRow(
                 title = stringResource(R.string.status_none),
                 subtitle = stringResource(R.string.option_none_subtitle),
+                packageName = null,
+                fallbackIcon = Icons.Rounded.Block,
                 selected = currentFlatten.isNullOrBlank(),
                 onClick = { onSelect(null) }
             )
@@ -374,6 +444,7 @@ private fun ProviderPickerDialog(
                     SelectionRow(
                         title = provider.displayName,
                         subtitle = provider.packageName,
+                        packageName = provider.packageName,
                         selected = isSelected,
                         onClick = { onSelect(provider) }
                     )
@@ -416,15 +487,9 @@ private fun UnifiedAppPickerDialog(
                             .padding(vertical = 10.dp, horizontal = 4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Rounded.AdminPanelSettings,
-                            contentDescription = null,
-                            tint = if (candidate.supportsBoth) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            modifier = Modifier.size(22.dp)
+                        AppPackageIcon(
+                            packageName = candidate.packageName,
+                            fallbackIcon = Icons.Rounded.AdminPanelSettings
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
@@ -450,8 +515,10 @@ private fun UnifiedAppPickerDialog(
 private fun SelectionRow(
     title: String,
     subtitle: String,
+    packageName: String?,
     selected: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    fallbackIcon: ImageVector = Icons.Rounded.Apps
 ) {
     Row(
         modifier = Modifier
@@ -460,11 +527,11 @@ private fun SelectionRow(
             .padding(vertical = 8.dp, horizontal = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(
-            selected = selected,
-            onClick = onClick
+        AppPackageIcon(
+            packageName = packageName,
+            fallbackIcon = fallbackIcon
         )
-        Spacer(modifier = Modifier.width(8.dp))
+        Spacer(modifier = Modifier.width(12.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = title,
@@ -477,5 +544,10 @@ private fun SelectionRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
+        Spacer(modifier = Modifier.width(8.dp))
+        RadioButton(
+            selected = selected,
+            onClick = onClick
+        )
     }
 }
