@@ -49,6 +49,7 @@ data class AccessibilityServiceEntry(
 
 data class CredentialSnapshot(
     val hasReadFromSystem: Boolean,
+    val hasReadPasskeyFromSystem: Boolean = hasReadFromSystem,
     val currentPasskeyRaw: String?,
     val currentPasswordRaw: String?,
     val passkeyProviders: List<ServiceProviderInfo>,
@@ -248,6 +249,7 @@ object CredentialRepository {
 
             CredentialSnapshot(
                 hasReadFromSystem = true,
+                hasReadPasskeyFromSystem = currentPasskey != null,
                 currentPasskeyRaw = currentPasskey,
                 currentPasswordRaw = currentPassword,
                 passkeyProviders = passkeys,

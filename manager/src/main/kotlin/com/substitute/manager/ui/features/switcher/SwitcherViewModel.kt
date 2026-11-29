@@ -99,6 +99,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
                             isLoading = false,
                             snapshot = it.snapshot.copy(
                                 hasReadFromSystem = false,
+                                hasReadPasskeyFromSystem = false,
                                 passkeyProviders = passkeys,
                                 passwordProviders = passwords
                             ),
@@ -114,6 +115,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
                         isLoading = false,
                         snapshot = it.snapshot.copy(
                             hasReadFromSystem = false,
+                            hasReadPasskeyFromSystem = false,
                             passkeyProviders = passkeys,
                             passwordProviders = passwords
                         )

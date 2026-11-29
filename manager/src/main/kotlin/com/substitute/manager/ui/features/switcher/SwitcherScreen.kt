@@ -164,7 +164,9 @@ fun SwitcherScreen(
 
     val isReady = uiState.privilegeStatus is PrivilegeStatus.Ready
     val passkeySubtitle = when {
-        !uiState.snapshot.hasReadFromSystem -> stringResource(R.string.status_not_read)
+        !uiState.snapshot.hasReadPasskeyFromSystem -> {
+            if (uiState.isLoading) stringResource(R.string.status_reading) else stringResource(R.string.status_not_read)
+        }
         else -> uiState.snapshot.resolvePasskeyDisplay() ?: stringResource(R.string.status_none)
     }
     val passwordSubtitle = when {
@@ -412,12 +414,20 @@ private fun PrivilegeStatusCard(
             )
         }
         is PrivilegeStatus.ShizukuPermissionRequired -> stringResource(R.string.privilege_request_shizuku_title)
-        is PrivilegeStatus.Unavailable -> stringResource(R.string.privilege_unavailable_title)
+        is PrivilegeStatus.Unavailable -> if (status.shizukuRunning) {
+            stringResource(R.string.privilege_root_unavailable_title)
+        } else {
+            stringResource(R.string.privilege_unavailable_title)
+        }
     }
     val subtitle = when (status) {
         is PrivilegeStatus.Ready -> stringResource(R.string.privilege_ready_subtitle)
         is PrivilegeStatus.ShizukuPermissionRequired -> stringResource(R.string.privilege_request_shizuku_subtitle)
-        is PrivilegeStatus.Unavailable -> stringResource(R.string.privilege_unavailable_subtitle)
+        is PrivilegeStatus.Unavailable -> if (status.shizukuRunning) {
+            stringResource(R.string.privilege_root_unavailable_shizuku_available_subtitle)
+        } else {
+            stringResource(R.string.privilege_unavailable_subtitle)
+        }
     }
     val containerColor = when (status) {
         is PrivilegeStatus.Ready -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)

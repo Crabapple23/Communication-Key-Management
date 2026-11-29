@@ -11,6 +11,7 @@
     <string name="close">关闭</string>
 
     <string name="status_not_read">尚未读取</string>
+    <string name="status_reading">读取中…</string>
     <string name="status_none">无</string>
     <string name="option_none_subtitle">清除当前提供者，设为无</string>
 
@@ -35,6 +36,8 @@
     <string name="privilege_request_shizuku_subtitle">点击为 Substitute 授予 Shizuku 权限</string>
     <string name="privilege_unavailable_title">未检测到 Shizuku 或 Root 权限</string>
     <string name="privilege_unavailable_subtitle">请启动 Shizuku，或在 Magisk / KernelSU / APatch 中授予 Root 权限后点击重试</string>
+    <string name="privilege_root_unavailable_title">未获取到 Root 权限</string>
+    <string name="privilege_root_unavailable_shizuku_available_subtitle">检测到 Shizuku 正在运行，可在设置中切回自动或 Shizuku 模式，或授予 Root 权限后点击重试</string>
     <string name="privilege_footer_hint">需要通过 Shizuku 或 Root 授权才能读取和切换系统通行密钥提供者与密码管理器。</string>
     <string name="shizuku_not_running_hint">Shizuku 服务未运行</string>
 

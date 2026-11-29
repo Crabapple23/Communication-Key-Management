@@ -11,6 +11,7 @@
     <string name="close">Close</string>
 
     <string name="status_not_read">Not read yet</string>
+    <string name="status_reading">Reading…</string>
     <string name="status_none">None</string>
     <string name="option_none_subtitle">Disable this provider</string>
 
@@ -35,6 +36,8 @@
     <string name="privilege_request_shizuku_subtitle">Tap to grant Shizuku access to Substitute</string>
     <string name="privilege_unavailable_title">Shizuku or Root unavailable</string>
     <string name="privilege_unavailable_subtitle">Start Shizuku, or grant Root in Magisk / KernelSU / APatch, then tap to retry</string>
+    <string name="privilege_root_unavailable_title">Root permission unavailable</string>
+    <string name="privilege_root_unavailable_shizuku_available_subtitle">Shizuku is running — switch to Auto or Shizuku in Settings, or grant Root and tap to retry</string>
     <string name="privilege_footer_hint">Requires Shizuku or Root authorization to read and switch system passkey and autofill providers.</string>
     <string name="shizuku_not_running_hint">Shizuku service is not running</string>
 
