@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Refresh
@@ -64,6 +65,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
 import com.substitute.manager.R
 import com.substitute.manager.credential.AccessibilityServiceEntry
@@ -606,63 +608,122 @@ private fun AccessibilityManagerDialog(
         dismissText = stringResource(R.string.close),
         onConfirm = null
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             if (entries.isEmpty()) {
-                Text(
-                    text = stringResource(R.string.accessibility_empty_hint),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                entries.forEach { entry ->
+                Surface(
+                    shape = AppShape.shapes.cardMedium,
+                    color = MaterialTheme.colorScheme.surfaceContainerLow
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggle(entry, !entry.enabled) }
-                            .padding(vertical = 6.dp, horizontal = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .padding(14.dp),
+                        verticalAlignment = Alignment.Top
                     ) {
-                        AppPackageIcon(
-                            packageName = entry.provider.packageName,
-                            fallbackIcon = Icons.Rounded.AccessibilityNew
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(AppShape.shapes.iconSmall)
+                                .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.7f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.AccessibilityNew,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Spacer(modifier = Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = entry.provider.displayName,
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = if (entry.enabled) FontWeight.Bold else FontWeight.Normal
+                                text = stringResource(R.string.accessibility_empty_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
+                            Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = entry.provider.packageName,
+                                text = stringResource(R.string.accessibility_empty_hint),
                                 style = MaterialTheme.typography.bodySmall,
+                                lineHeight = 19.sp,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Switch(
-                            checked = entry.enabled,
-                            onCheckedChange = { checked -> onToggle(entry, checked) }
-                        )
+                    }
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    entries.forEach { entry ->
+                        val rowContainer = if (entry.enabled) {
+                            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.28f)
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        }
+                        Surface(
+                            shape = AppShape.shapes.cardMedium,
+                            color = rowContainer
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onToggle(entry, !entry.enabled) }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                AppPackageIcon(
+                                    packageName = entry.provider.packageName,
+                                    fallbackIcon = Icons.Rounded.AccessibilityNew
+                                )
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = entry.provider.displayName,
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        fontWeight = if (entry.enabled) FontWeight.Bold else FontWeight.Medium
+                                    )
+                                    Text(
+                                        text = entry.provider.packageName,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Switch(
+                                    checked = entry.enabled,
+                                    onCheckedChange = { checked -> onToggle(entry, checked) }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             Surface(
                 shape = AppShape.shapes.cardMedium,
-                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
-                    Text(
-                        text = stringResource(R.string.accessibility_limitations_title),
-                        style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(4.dp))
+                Column(modifier = Modifier.padding(14.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            imageVector = Icons.Rounded.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = stringResource(R.string.accessibility_limitations_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = stringResource(R.string.accessibility_limitations_body),
                         style = MaterialTheme.typography.bodySmall,
+                        lineHeight = 19.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
