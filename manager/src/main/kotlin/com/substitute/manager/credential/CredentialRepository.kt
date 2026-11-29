@@ -183,6 +183,60 @@ object CredentialRepository {
             mergedPasskeys to mergedPasswords
         }
 
+    suspend fun readFastLocalSnapshot(context: Context): CredentialSnapshot =
+        withContext(Dispatchers.IO) {
+            val resolver = context.contentResolver
+            val primaryPasskey = runCatching {
+                Settings.Secure.getString(resolver, KEY_CREDENTIAL_SERVICE_PRIMARY)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val enabledPasskey = runCatching {
+                Settings.Secure.getString(resolver, KEY_CREDENTIAL_SERVICE)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val currentPasskey = primaryPasskey ?: enabledPasskey
+            val currentPassword = runCatching {
+                Settings.Secure.getString(resolver, KEY_AUTOFILL_SERVICE)
+            }.getOrNull()?.takeIf { it.isNotBlank() }
+            val enabledA11yRaw = runCatching {
+                Settings.Secure.getString(resolver, KEY_ENABLED_ACCESSIBILITY_SERVICES)
+            }.getOrNull().orEmpty()
+
+            val pm = context.packageManager
+            val passkeys = (queryLocalServices(pm, ACTION_CREDENTIAL_PROVIDER_SERVICE) +
+                parseRawComponents(pm, currentPasskey))
+                .distinctBy { it.flatten }
+                .sortedBy { it.appName.lowercase() }
+            val passwords = (queryLocalServices(pm, ACTION_AUTOFILL_SERVICE) +
+                parseRawComponents(pm, currentPassword))
+                .distinctBy { it.flatten }
+                .sortedBy { it.appName.lowercase() }
+
+            val allowedPackages = (passkeys.map { it.packageName } + passwords.map { it.packageName } + KNOWN_PASSWORD_MANAGER_PACKAGES)
+            val enabledSet = enabledA11yRaw.split(":").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            val a11yEntries = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
+                .distinctBy { it.flatten }
+                .sortedBy { it.appName.lowercase() }
+                .map { svc ->
+                    AccessibilityServiceEntry(
+                        provider = svc,
+                        enabled = svc.flatten in enabledSet || svc.componentName.flattenToShortString() in enabledSet
+                    )
+                }
+
+            AppLogger.log(
+                TAG,
+                "Fast local preload -> passkey=$currentPasskey, password=$currentPassword, a11y=${a11yEntries.size}"
+            )
+
+            CredentialSnapshot(
+                hasReadFromSystem = true,
+                currentPasskeyRaw = currentPasskey,
+                currentPasswordRaw = currentPassword,
+                passkeyProviders = passkeys,
+                passwordProviders = passwords,
+                accessibilityEntries = a11yEntries
+            )
+        }
+
     suspend fun readSnapshot(context: Context, mode: PrivilegeMode): Result<CredentialSnapshot> =
         withContext(Dispatchers.IO) {
             AppLogger.log(TAG, "readSnapshot start (mode=$mode)")
