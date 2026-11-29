@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import rikka.shizuku.Shizuku
+import java.io.File
 
 enum class PrivilegeMode(val value: String) {
     AUTO("auto"),
@@ -140,6 +141,7 @@ object PrivilegeExecutor {
 
         // 2. Fallback: probe explicit su paths used by Magisk / KernelSU / APatch
         for (suPath in FALLBACK_SU_PATHS) {
+            if (suPath != "su" && !File(suPath).exists()) continue
             val probe = runDirectSu(suPath, "id -u")
             if (probe.first && probe.second.trim() == "0") {
                 activeSuBinary = suPath
@@ -178,14 +180,16 @@ object PrivilegeExecutor {
                 }
 
                 PrivilegeMode.AUTO -> {
-                    if (shizukuGranted) {
-                        PrivilegeStatus.Ready(ActiveBackend.SHIZUKU)
-                    } else {
-                        val rootOk = ensureRootShell(forceRetry = forceRetryRoot)
-                        when {
-                            rootOk -> PrivilegeStatus.Ready(ActiveBackend.ROOT, cachedRootProvider ?: RootProvider.GENERIC)
-                            shizukuAlive -> PrivilegeStatus.ShizukuPermissionRequired
-                            else -> PrivilegeStatus.Unavailable(shizukuRunning = false, rootAvailable = false)
+                    when {
+                        shizukuGranted -> PrivilegeStatus.Ready(ActiveBackend.SHIZUKU)
+                        shizukuAlive && !forceRetryRoot -> PrivilegeStatus.ShizukuPermissionRequired
+                        else -> {
+                            val rootOk = ensureRootShell(forceRetry = forceRetryRoot)
+                            when {
+                                rootOk -> PrivilegeStatus.Ready(ActiveBackend.ROOT, cachedRootProvider ?: RootProvider.GENERIC)
+                                shizukuAlive -> PrivilegeStatus.ShizukuPermissionRequired
+                                else -> PrivilegeStatus.Unavailable(shizukuRunning = false, rootAvailable = false)
+                            }
                         }
                     }
                 }

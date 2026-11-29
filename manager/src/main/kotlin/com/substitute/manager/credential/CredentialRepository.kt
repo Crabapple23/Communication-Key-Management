@@ -11,6 +11,8 @@ import com.substitute.manager.privilege.PrivilegeExecutor
 import com.substitute.manager.privilege.PrivilegeMode
 import com.substitute.manager.util.AppLogger
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 
 data class ServiceProviderInfo(
@@ -149,8 +151,16 @@ object CredentialRepository {
             val privilegedPasswords = mutableListOf<ServiceProviderInfo>()
 
             if (privilegeMode != null) {
-                privilegedPasskeys += queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE)
-                privilegedPasswords += queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE)
+                coroutineScope {
+                    val pkDeferred = if (localPasskeys.isEmpty()) {
+                        async { queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE) }
+                    } else null
+                    val pwDeferred = if (localPasswords.isEmpty()) {
+                        async { queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE) }
+                    } else null
+                    pkDeferred?.await()?.let { privilegedPasskeys += it }
+                    pwDeferred?.await()?.let { privilegedPasswords += it }
+                }
             }
 
             val currentPasskeyEntries = parseRawComponents(pm, currentPasskeyRaw)
@@ -177,9 +187,13 @@ object CredentialRepository {
         withContext(Dispatchers.IO) {
             AppLogger.log(TAG, "readSnapshot start (mode=$mode)")
 
-            val primaryPasskeyResult = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
-            val enabledPasskeyResult = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
-            val passwordResult = PrivilegeExecutor.getSecureSetting(KEY_AUTOFILL_SERVICE, mode)
+            val (primaryPasskeyResult, enabledPasskeyResult, passwordResult, enabledA11yResult) = coroutineScope {
+                val d1 = async { PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode) }
+                val d2 = async { PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE, mode) }
+                val d3 = async { PrivilegeExecutor.getSecureSetting(KEY_AUTOFILL_SERVICE, mode) }
+                val d4 = async { PrivilegeExecutor.getSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode) }
+                Quad(d1.await(), d2.await(), d3.await(), d4.await())
+            }
 
             AppLogger.log(
                 TAG,
@@ -212,7 +226,8 @@ object CredentialRepository {
             val accessibilityEntries = loadPasswordManagerAccessibilityServices(
                 context = context,
                 mode = mode,
-                credentialPackages = (passkeys.map { it.packageName } + passwords.map { it.packageName }).toSet()
+                credentialPackages = (passkeys.map { it.packageName } + passwords.map { it.packageName }).toSet(),
+                enabledAccessibilityRaw = enabledA11yResult.getOrNull().orEmpty()
             )
 
             Result.success(
@@ -226,6 +241,8 @@ object CredentialRepository {
                 )
             )
         }
+
+    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
 
     suspend fun setPasskeyProvider(provider: ServiceProviderInfo?, mode: PrivilegeMode): Result<Unit> =
         withContext(Dispatchers.IO) {
@@ -349,23 +366,24 @@ object CredentialRepository {
     private suspend fun loadPasswordManagerAccessibilityServices(
         context: Context,
         mode: PrivilegeMode,
-        credentialPackages: Set<String>
+        credentialPackages: Set<String>,
+        enabledAccessibilityRaw: String
     ): List<AccessibilityServiceEntry> {
         val pm = context.packageManager
         val allowedPackages = credentialPackages + KNOWN_PASSWORD_MANAGER_PACKAGES
 
-        val localServices = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE)
-        val privilegedServices = queryPrivilegedServices(pm, mode, ACTION_ACCESSIBILITY_SERVICE)
+        val localServices = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
+        val privilegedServices = if (localServices.isEmpty()) {
+            queryPrivilegedServices(pm, mode, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
+        } else {
+            emptyList()
+        }
 
         val candidateServices = (localServices + privilegedServices)
-            .filter { it.packageName in allowedPackages }
             .distinctBy { it.flatten }
             .sortedBy { it.appName.lowercase() }
 
-        val enabledRaw = PrivilegeExecutor.getSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
-            .getOrNull()
-            .orEmpty()
-        val enabledSet = enabledRaw.split(":").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+        val enabledSet = enabledAccessibilityRaw.split(":").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
         val entries = candidateServices.map { svc ->
             val isEnabled = svc.flatten in enabledSet || svc.componentName.flattenToShortString() in enabledSet
@@ -411,7 +429,8 @@ object CredentialRepository {
 
     private fun queryLocalServices(
         pm: PackageManager,
-        action: String
+        action: String,
+        packageFilter: Set<String>? = null
     ): List<ServiceProviderInfo> {
         val intent = Intent(action)
         val flags = PackageManager.GET_META_DATA or
@@ -432,6 +451,9 @@ object CredentialRepository {
         return resolved
             .mapNotNull { info ->
                 val serviceInfo = info.serviceInfo ?: return@mapNotNull null
+                if (packageFilter != null && serviceInfo.packageName !in packageFilter) {
+                    return@mapNotNull null
+                }
                 val component = ComponentName(serviceInfo.packageName, serviceInfo.name)
                 val appLabel = runCatching {
                     pm.getApplicationLabel(serviceInfo.applicationInfo).toString()
@@ -453,7 +475,8 @@ object CredentialRepository {
     private suspend fun queryPrivilegedServices(
         pm: PackageManager,
         mode: PrivilegeMode,
-        action: String
+        action: String,
+        packageFilter: Set<String>? = null
     ): List<ServiceProviderInfo> {
         val out = PrivilegeExecutor.execCommand(
             mode,
@@ -466,7 +489,9 @@ object CredentialRepository {
         AppLogger.log(TAG, "cmd package query-services($action) raw: ${preview.ifEmpty { "<empty>" }}")
         if (out.isBlank()) return emptyList()
 
-        return extractComponents(out).map { buildProviderInfo(pm, it) }
+        return extractComponents(out)
+            .filter { packageFilter == null || it.packageName in packageFilter }
+            .map { buildProviderInfo(pm, it) }
     }
 
     private fun parseRawComponents(pm: PackageManager, raw: String?): List<ServiceProviderInfo> {
