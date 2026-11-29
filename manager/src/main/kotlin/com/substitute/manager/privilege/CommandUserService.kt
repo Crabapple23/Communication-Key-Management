@@ -16,9 +16,13 @@ class CommandUserService() : ICommandService.Stub() {
     }
 
     override fun getSecureSetting(key: String?): String? {
-        if (key.isNullOrBlank()) return null
+        if (key.isNullOrBlank()) {
+            throw IllegalArgumentException("Setting key must not be blank")
+        }
         val result = runProcess("settings", "get", "secure", key)
-        if (!result.success) return null
+        if (!result.success) {
+            throw IllegalStateException("Failed to read secure setting: $key")
+        }
         val value = result.stdout.trim()
         return if (value.isEmpty() || value == "null") null else value
     }
@@ -48,8 +52,17 @@ class CommandUserService() : ICommandService.Stub() {
             val process = ProcessBuilder(*args)
                 .redirectErrorStream(false)
                 .start()
+            val stderrDrain = Thread {
+                runCatching {
+                    process.errorStream.bufferedReader().use { it.readText() }
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
             val stdout = process.inputStream.bufferedReader().use { it.readText() }
             val exitCode = process.waitFor()
+            runCatching { stderrDrain.join(1_000L) }
             ProcessResult(exitCode == 0, stdout)
         } catch (_: Throwable) {
             ProcessResult(false, "")

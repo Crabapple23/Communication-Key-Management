@@ -42,6 +42,7 @@ fun <T> SubstituteSegmentedSelector(
     modifier: Modifier = Modifier,
     itemHeight: Dp = AppSpacing.selectorItemHeight
 ) {
+    if (items.isEmpty()) return
     val density = LocalDensity.current
     val itemCount = items.size
     val currentIndex = items.indexOf(selectedItem).coerceIn(0, items.lastIndex)

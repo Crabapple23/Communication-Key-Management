@@ -73,8 +73,23 @@ data class CredentialSnapshot(
     }
 
     fun buildUnifiedCandidates(): List<UnifiedAppCandidate> {
-        val passkeyByPkg = passkeyProviders.associateBy { it.packageName }
-        val passwordByPkg = passwordProviders.associateBy { it.packageName }
+        val currentPasskeyToken = currentPasskeyRaw?.split(":")?.firstOrNull()?.trim().orEmpty()
+        val currentPasswordToken = currentPasswordRaw?.trim().orEmpty()
+
+        val passkeyByPkg = passkeyProviders
+            .groupBy { it.packageName }
+            .mapValues { (_, list) ->
+                list.firstOrNull {
+                    it.flatten == currentPasskeyToken || it.componentName.flattenToShortString() == currentPasskeyToken
+                } ?: list.first()
+            }
+        val passwordByPkg = passwordProviders
+            .groupBy { it.packageName }
+            .mapValues { (_, list) ->
+                list.firstOrNull {
+                    it.flatten == currentPasswordToken || it.componentName.flattenToShortString() == currentPasswordToken
+                } ?: list.first()
+            }
         val allPackages = (passkeyByPkg.keys + passwordByPkg.keys).distinct()
 
         return allPackages.map { pkg ->
@@ -312,10 +327,34 @@ object CredentialRepository {
                 return@withContext r2
             }
 
-            val flatten = provider.flatten
-            val r1 = PrivilegeExecutor.putSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, flatten, mode)
+            val previousPrimary = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode).getOrNull()
+            val currentEnabledRaw = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
+                .getOrElse { return@withContext Result.failure(it) }
+                .orEmpty()
+
+            val fullName = provider.flatten
+            val shortName = provider.componentName.flattenToShortString()
+            val mergedEnabled = buildList {
+                add(fullName)
+                currentEnabledRaw
+                    .split(":")
+                    .map { it.trim() }
+                    .filter { it.isNotEmpty() && it != fullName && it != shortName }
+                    .forEach { add(it) }
+            }.joinToString(":")
+
+            val r1 = PrivilegeExecutor.putSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, fullName, mode)
             if (r1.isFailure) return@withContext r1
-            PrivilegeExecutor.putSecureSetting(KEY_CREDENTIAL_SERVICE, flatten, mode)
+
+            val r2 = PrivilegeExecutor.putSecureSetting(KEY_CREDENTIAL_SERVICE, mergedEnabled, mode)
+            if (r2.isFailure) {
+                if (previousPrimary.isNullOrBlank()) {
+                    PrivilegeExecutor.deleteSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
+                } else {
+                    PrivilegeExecutor.putSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, previousPrimary, mode)
+                }
+            }
+            r2
         }
 
     suspend fun setPasswordManager(provider: ServiceProviderInfo?, mode: PrivilegeMode): Result<Unit> =

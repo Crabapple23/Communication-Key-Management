@@ -14,6 +14,7 @@ import com.substitute.manager.privilege.PrivilegeMode
 import com.substitute.manager.privilege.PrivilegeStatus
 import com.substitute.manager.ui.theme.ThemePreferences
 import com.substitute.manager.util.AppLogger
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -52,7 +53,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     private var lastRefreshTimeMs: Long = 0L
 
     init {
-        refresh(force = true)
+        refresh(force = false)
     }
 
     fun refresh(force: Boolean = false) {
@@ -193,14 +194,29 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     }
 
     private fun launchWrite(action: suspend (PrivilegeMode) -> Pair<Result<Unit>, String>) {
+        val context = getApplication<Application>()
         val mode = ThemePreferences.privilegeMode.value
         refreshJob?.cancel()
         viewModelScope.launch {
             writeMutex.withLock {
                 refreshJob?.cancel()
                 _uiState.update { it.copy(isLoading = true) }
-                val (result, successMsg) = action(mode)
-                handleWriteResult(result = result, successMsg = successMsg)
+                try {
+                    val (result, successMsg) = action(mode)
+                    handleWriteResult(result = result, successMsg = successMsg)
+                } catch (ce: CancellationException) {
+                    throw ce
+                } catch (t: Throwable) {
+                    AppLogger.log("SwitcherVM", "Write action threw exception: ${t.message}")
+                    _uiState.update {
+                        it.copy(
+                            isLoading = false,
+                            message = context.getString(R.string.operation_failed, t.localizedMessage ?: "")
+                        )
+                    }
+                } finally {
+                    _uiState.update { if (it.isLoading) it.copy(isLoading = false) else it }
+                }
             }
         }
     }

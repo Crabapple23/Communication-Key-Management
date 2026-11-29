@@ -77,6 +77,9 @@ object PrivilegeExecutor {
     @Volatile
     private var activeSuBinary: String = "su"
 
+    @Volatile
+    private var directSuReady: Boolean = false
+
     private fun buildUserServiceArgs(): Shizuku.UserServiceArgs {
         return Shizuku.UserServiceArgs(
             ComponentName(BuildConfig.APPLICATION_ID, CommandUserService::class.java.name)
@@ -111,11 +114,20 @@ object PrivilegeExecutor {
     }
 
     suspend fun ensureRootShell(forceRetry: Boolean = false): Boolean = rootMutex.withLock {
+        if (forceRetry) {
+            directSuReady = false
+        }
+
         val existing = Shell.getCachedShell()
         if (existing != null && existing.isAlive && existing.isRoot) {
+            directSuReady = false
             if (cachedRootProvider == null) {
                 cachedRootProvider = detectRootProvider()
             }
+            return@withLock true
+        }
+
+        if (!forceRetry && directSuReady) {
             return@withLock true
         }
 
@@ -129,6 +141,7 @@ object PrivilegeExecutor {
         val defaultShell = runCatching { Shell.getShell() }.getOrNull()
         if (defaultShell != null && defaultShell.isRoot) {
             activeSuBinary = "su"
+            directSuReady = false
             cachedRootProvider = detectRootProvider()
             AppLogger.log(TAG, "Root granted via default libsu shell: provider=${cachedRootProvider?.displayName}")
             return@withLock true
@@ -145,12 +158,14 @@ object PrivilegeExecutor {
             val probe = runDirectSu(suPath, "id -u")
             if (probe.first && probe.second.trim() == "0") {
                 activeSuBinary = suPath
+                directSuReady = true
                 cachedRootProvider = detectRootProviderDirect(suPath)
                 AppLogger.log(TAG, "Root granted via direct su path=$suPath, provider=${cachedRootProvider?.displayName}")
                 return@withLock true
             }
         }
 
+        directSuReady = false
         cachedRootProvider = null
         AppLogger.log(TAG, "Root check failed across libsu and fallback su paths")
         false
@@ -182,13 +197,13 @@ object PrivilegeExecutor {
                 PrivilegeMode.AUTO -> {
                     when {
                         shizukuGranted -> PrivilegeStatus.Ready(ActiveBackend.SHIZUKU)
-                        shizukuAlive && !forceRetryRoot -> PrivilegeStatus.ShizukuPermissionRequired
+                        shizukuAlive -> PrivilegeStatus.ShizukuPermissionRequired
                         else -> {
                             val rootOk = ensureRootShell(forceRetry = forceRetryRoot)
-                            when {
-                                rootOk -> PrivilegeStatus.Ready(ActiveBackend.ROOT, cachedRootProvider ?: RootProvider.GENERIC)
-                                shizukuAlive -> PrivilegeStatus.ShizukuPermissionRequired
-                                else -> PrivilegeStatus.Unavailable(shizukuRunning = false, rootAvailable = false)
+                            if (rootOk) {
+                                PrivilegeStatus.Ready(ActiveBackend.ROOT, cachedRootProvider ?: RootProvider.GENERIC)
+                            } else {
+                                PrivilegeStatus.Unavailable(shizukuRunning = false, rootAvailable = false)
                             }
                         }
                     }
@@ -307,8 +322,17 @@ object PrivilegeExecutor {
             val process = ProcessBuilder(suBinary, "-c", command)
                 .redirectErrorStream(false)
                 .start()
+            val stderrDrain = Thread {
+                runCatching {
+                    process.errorStream.bufferedReader().use { it.readText() }
+                }
+            }.apply {
+                isDaemon = true
+                start()
+            }
             val stdout = process.inputStream.bufferedReader().use { it.readText() }
             val exitCode = process.waitFor()
+            runCatching { stderrDrain.join(1_000L) }
             (exitCode == 0) to stdout
         } catch (_: Throwable) {
             false to ""
@@ -327,7 +351,7 @@ object PrivilegeExecutor {
 
     private fun detectRootProviderDirect(suBinary: String): RootProvider {
         val probeCmd =
-            "$suBinary -v 2>/dev/null; echo '---'; " +
+            "${escapeShellArg(suBinary)} -v 2>/dev/null; echo '---'; " +
                 "[ -d /data/adb/ap ] && echo 'DIR_APATCH'; " +
                 "[ -d /data/adb/ksu ] && echo 'DIR_KSU'; " +
                 "[ -d /data/adb/magisk ] && echo 'DIR_MAGISK'"
