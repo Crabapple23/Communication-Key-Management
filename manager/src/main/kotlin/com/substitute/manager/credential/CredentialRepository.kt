@@ -210,7 +210,11 @@ object CredentialRepository {
                 .distinctBy { it.flatten }
                 .sortedBy { it.appName.lowercase() }
 
-            val allowedPackages = (passkeys.map { it.packageName } + passwords.map { it.packageName } + KNOWN_PASSWORD_MANAGER_PACKAGES)
+            val allowedPackages = (
+                passkeys.map { it.packageName } +
+                    passwords.map { it.packageName } +
+                    KNOWN_PASSWORD_MANAGER_PACKAGES
+                ).toSet()
             val enabledSet = enabledA11yRaw.split(":").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
             val a11yEntries = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
                 .distinctBy { it.flatten }
