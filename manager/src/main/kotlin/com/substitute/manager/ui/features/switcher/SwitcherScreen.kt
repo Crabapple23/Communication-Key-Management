@@ -602,7 +602,7 @@ private fun AccessibilityManagerDialog(
 ) {
     SubstituteDialog(
         onDismissRequest = onDismiss,
-        title = stringResource(R.string.accessibility_compat_title),
+        title = stringResource(R.string.accessibility_dialog_title),
         dismissText = stringResource(R.string.close),
         onConfirm = null
     ) {

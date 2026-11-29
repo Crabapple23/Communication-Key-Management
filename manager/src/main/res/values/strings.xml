@@ -93,6 +93,7 @@
     <string name="log_export_failed">Failed to export log: %1$s</string>
 
     <string name="accessibility_compat_title">Accessibility autofill (Compat)</string>
+    <string name="accessibility_dialog_title">Accessibility autofill</string>
     <string name="accessibility_none_installed">No password manager with accessibility support detected</string>
     <string name="accessibility_none_enabled">Off (supported by select password managers)</string>
     <string name="accessibility_enabled_list">Enabled: %1$s</string>
