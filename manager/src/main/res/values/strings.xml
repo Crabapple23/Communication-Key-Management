@@ -99,8 +99,8 @@
     <string name="accessibility_enabled_list">Enabled: %1$s</string>
     <string name="accessibility_enabled_success">Enabled accessibility autofill for %1$s</string>
     <string name="accessibility_disabled_success">Disabled accessibility autofill for %1$s</string>
-    <string name="accessibility_empty_hint">No installed password managers expose an Android Accessibility Service (built-in managers like Google or MIUI do not provide one; supported by Bitwarden, KeePassDX, 1Password, Enpass, etc.).</string>
+    <string name="accessibility_empty_hint">No accessibility autofill service available. Please install a password manager with built-in accessibility support\n(Typically supported by third-party managers such as Enpass, Bitwarden, KeePassDX, and 1Password)</string>
     <string name="accessibility_limitations_title">Note</string>
-    <string name="accessibility_limitations_body">• Controls Android system Accessibility Service; some managers also need enabling inside their own settings.\n• Cannot fill custom secure keyboards or apps that block accessibility.\n• Toggle off here anytime if an app warns about accessibility.</string>
+    <string name="accessibility_limitations_body">• This toggles the Android system Accessibility Service; some password managers also require enabling compatibility autofill in their own settings.\n• Only assists on non-standard login screens and still cannot autofill custom secure keyboards or apps that block accessibility (e.g., some banking or game apps).\n• A few apps may check accessibility status; you can turn it off here anytime if warned.</string>
     <string name="accessibility_open_system_settings">Open system accessibility settings</string>
 </resources>
