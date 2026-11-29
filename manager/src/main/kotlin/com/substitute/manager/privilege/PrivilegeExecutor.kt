@@ -53,6 +53,7 @@ object PrivilegeExecutor {
 
     private const val TAG = "PrivilegeExec"
     const val SHIZUKU_PERMISSION_REQUEST_CODE = 1001
+    private const val ROOT_FAILURE_COOLDOWN_MS = 30_000L
 
     private val FALLBACK_SU_PATHS = listOf(
         "su",
@@ -79,6 +80,9 @@ object PrivilegeExecutor {
 
     @Volatile
     private var directSuReady: Boolean = false
+
+    @Volatile
+    private var lastRootFailureAtMs: Long = 0L
 
     private fun buildUserServiceArgs(): Shizuku.UserServiceArgs {
         return Shizuku.UserServiceArgs(
@@ -116,11 +120,13 @@ object PrivilegeExecutor {
     suspend fun ensureRootShell(forceRetry: Boolean = false): Boolean = rootMutex.withLock {
         if (forceRetry) {
             directSuReady = false
+            lastRootFailureAtMs = 0L
         }
 
         val existing = Shell.getCachedShell()
         if (existing != null && existing.isAlive && existing.isRoot) {
             directSuReady = false
+            lastRootFailureAtMs = 0L
             if (cachedRootProvider == null) {
                 cachedRootProvider = detectRootProvider()
             }
@@ -129,6 +135,12 @@ object PrivilegeExecutor {
 
         if (!forceRetry && directSuReady) {
             return@withLock true
+        }
+
+        if (!forceRetry && lastRootFailureAtMs > 0L &&
+            System.currentTimeMillis() - lastRootFailureAtMs < ROOT_FAILURE_COOLDOWN_MS
+        ) {
+            return@withLock false
         }
 
         // If libsu cached a non-root shell (common on KernelSU / APatch before allowlist grant),
@@ -142,6 +154,7 @@ object PrivilegeExecutor {
         if (defaultShell != null && defaultShell.isRoot) {
             activeSuBinary = "su"
             directSuReady = false
+            lastRootFailureAtMs = 0L
             cachedRootProvider = detectRootProvider()
             AppLogger.log(TAG, "Root granted via default libsu shell: provider=${cachedRootProvider?.displayName}")
             return@withLock true
@@ -159,6 +172,7 @@ object PrivilegeExecutor {
             if (probe.first && probe.second.trim() == "0") {
                 activeSuBinary = suPath
                 directSuReady = true
+                lastRootFailureAtMs = 0L
                 cachedRootProvider = detectRootProviderDirect(suPath)
                 AppLogger.log(TAG, "Root granted via direct su path=$suPath, provider=${cachedRootProvider?.displayName}")
                 return@withLock true
@@ -167,6 +181,7 @@ object PrivilegeExecutor {
 
         directSuReady = false
         cachedRootProvider = null
+        lastRootFailureAtMs = System.currentTimeMillis()
         AppLogger.log(TAG, "Root check failed across libsu and fallback su paths")
         false
     }

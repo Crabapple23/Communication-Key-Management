@@ -327,7 +327,8 @@ object CredentialRepository {
                 return@withContext r2
             }
 
-            val previousPrimary = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode).getOrNull()
+            val previousPrimary = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE_PRIMARY, mode)
+                .getOrElse { return@withContext Result.failure(it) }
             val currentEnabledRaw = PrivilegeExecutor.getSecureSetting(KEY_CREDENTIAL_SERVICE, mode)
                 .getOrElse { return@withContext Result.failure(it) }
                 .orEmpty()
