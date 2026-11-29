@@ -98,8 +98,7 @@
     <string name="accessibility_enabled_list">已开启：%1$s</string>
     <string name="accessibility_enabled_success">已开启 %1$s 的无障碍填充服务</string>
     <string name="accessibility_disabled_success">已关闭 %1$s 的无障碍填充服务</string>
-    <string name="accessibility_empty_title">暂无可用的无障碍填充服务</string>
-    <string name="accessibility_empty_hint">当前已安装的密码管理器未提供无障碍服务。系统自带服务（如 Google、小米）不支持此模式，Bitwarden、KeePassDX、1Password、Enpass 等第三方管理器支持。</string>
+    <string name="accessibility_empty_hint">未检测到自带无障碍服务的密码管理器（Google、小米自带密码管理等不提供无障碍填充；Bitwarden、KeePassDX、1Password、Enpass 等支持）。</string>
     <string name="accessibility_limitations_title">说明</string>
     <string name="accessibility_limitations_body">• 控制的是系统无障碍开关，部分管理器仍需在自身设置中开启。\n• 对安全键盘或屏蔽无障碍的应用（如部分银行、游戏）无效。\n• 若应用提示无障碍风控，可随时在此关闭。</string>
     <string name="accessibility_open_system_settings">打开系统无障碍设置</string>
