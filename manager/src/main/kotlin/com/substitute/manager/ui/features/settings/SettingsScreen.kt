@@ -22,8 +22,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ColorLens
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -32,6 +32,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -81,7 +82,6 @@ fun SettingsScreen(
     val privilegeMode = ThemePreferences.privilegeMode.value
 
     var showLogDialog by remember { mutableStateOf(false) }
-    var showAboutDialog by remember { mutableStateOf(false) }
     var logSnapshot by remember { mutableStateOf("") }
 
     val githubRepoUrl = "https://github.com/Crabapple23/Communication-Key-Management"
@@ -276,47 +276,17 @@ fun SettingsScreen(
                     GroupedActionRow(
                         icon = Icons.Rounded.Info,
                         title = stringResource(R.string.app_name),
-                        subtitle = "v${BuildConfig.VERSION_NAME}",
-                        onClick = { showAboutDialog = true }
-                    )
-                    GroupedCardDivider()
-                    GroupedActionRow(
-                        icon = Icons.Rounded.Code,
-                        title = stringResource(R.string.about_github_title),
-                        subtitle = stringResource(R.string.about_github_subtitle),
-                        onClick = { openUrl(githubRepoUrl) }
+                        subtitle = stringResource(R.string.about_subtitle, BuildConfig.VERSION_NAME),
+                        onClick = { openUrl(githubRepoUrl) },
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                                contentDescription = stringResource(R.string.open_repository),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     )
                 }
-            }
-        }
-    }
-
-    if (showAboutDialog) {
-        SubstituteDialog(
-            onDismissRequest = { showAboutDialog = false },
-            title = stringResource(R.string.app_name),
-            confirmText = stringResource(R.string.about_open_github),
-            dismissText = stringResource(R.string.close),
-            onConfirm = {
-                showAboutDialog = false
-                openUrl(githubRepoUrl)
-            }
-        ) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = stringResource(R.string.about_dialog_description),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = stringResource(
-                        R.string.about_dialog_meta,
-                        BuildConfig.VERSION_NAME,
-                        BuildConfig.VERSION_CODE
-                    ),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
     }
