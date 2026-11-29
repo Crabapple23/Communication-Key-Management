@@ -89,4 +89,15 @@
     <string name="log_cleared">Logs cleared</string>
     <string name="log_export_success">Log file exported</string>
     <string name="log_export_failed">Failed to export log: %1$s</string>
+
+    <string name="accessibility_compat_title">Accessibility autofill (Compat)</string>
+    <string name="accessibility_none_installed">No password manager with accessibility support detected</string>
+    <string name="accessibility_none_enabled">Off (supported by select password managers)</string>
+    <string name="accessibility_enabled_list">Enabled: %1$s</string>
+    <string name="accessibility_enabled_success">Enabled accessibility autofill for %1$s</string>
+    <string name="accessibility_disabled_success">Disabled accessibility autofill for %1$s</string>
+    <string name="accessibility_empty_hint">No installed password managers expose an Android Accessibility Service (built-in managers like Google or MIUI do not provide one; supported by Bitwarden, KeePassDX, 1Password, Enpass, etc.).</string>
+    <string name="accessibility_limitations_title">Limitations</string>
+    <string name="accessibility_limitations_body">1. Toggles the Android system Accessibility Service for the password manager; some apps also require enabling autofill inside their own settings.\n2. Helps on non-standard login screens where native autofill does not trigger, but still cannot fill custom secure keyboards or apps that block accessibility (e.g., some banking/payment/game apps).\n3. A few apps may warn when accessibility services are active; you can toggle it off here anytime.</string>
+    <string name="accessibility_open_system_settings">Open system accessibility settings</string>
 </resources>

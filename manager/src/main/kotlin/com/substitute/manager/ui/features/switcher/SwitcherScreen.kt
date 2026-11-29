@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Block
@@ -38,7 +39,10 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -62,6 +66,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
 import com.substitute.manager.R
+import com.substitute.manager.credential.AccessibilityServiceEntry
 import com.substitute.manager.credential.CredentialRepository
 import com.substitute.manager.credential.ServiceProviderInfo
 import com.substitute.manager.credential.UnifiedAppCandidate
@@ -132,6 +137,7 @@ private enum class ActiveDialog {
     NONE,
     PASSKEY_PICKER,
     PASSWORD_PICKER,
+    ACCESSIBILITY_MANAGER,
     UNIFY_PICKER,
     CONFIRM_CLEAR_ALL
 }
@@ -164,6 +170,21 @@ fun SwitcherScreen(
     val passwordSubtitle = when {
         !uiState.snapshot.hasReadFromSystem -> stringResource(R.string.status_not_read)
         else -> uiState.snapshot.resolvePasswordDisplay() ?: stringResource(R.string.status_none)
+    }
+    val accessibilitySubtitle = when {
+        !uiState.snapshot.hasReadFromSystem -> stringResource(R.string.status_not_read)
+        uiState.snapshot.accessibilityEntries.isEmpty() -> stringResource(R.string.accessibility_none_installed)
+        else -> {
+            val enabledNames = uiState.snapshot.accessibilityEntries
+                .filter { it.enabled }
+                .map { it.provider.appName }
+                .distinct()
+            if (enabledNames.isEmpty()) {
+                stringResource(R.string.accessibility_none_enabled)
+            } else {
+                stringResource(R.string.accessibility_enabled_list, enabledNames.joinToString("、"))
+            }
+        }
     }
 
     fun requirePrivilegeOrOpen(target: ActiveDialog) {
@@ -245,6 +266,13 @@ fun SwitcherScreen(
                         subtitle = passwordSubtitle,
                         onClick = { requirePrivilegeOrOpen(ActiveDialog.PASSWORD_PICKER) }
                     )
+                    GroupedCardDivider()
+                    GroupedActionRow(
+                        icon = Icons.Rounded.AccessibilityNew,
+                        title = stringResource(R.string.accessibility_compat_title),
+                        subtitle = accessibilitySubtitle,
+                        onClick = { requirePrivilegeOrOpen(ActiveDialog.ACCESSIBILITY_MANAGER) }
+                    )
                 }
             }
 
@@ -311,6 +339,19 @@ fun SwitcherScreen(
                 onSelect = { selected ->
                     activeDialog = ActiveDialog.NONE
                     viewModel.setPasswordManager(selected)
+                }
+            )
+        }
+
+        ActiveDialog.ACCESSIBILITY_MANAGER -> {
+            AccessibilityManagerDialog(
+                entries = uiState.snapshot.accessibilityEntries,
+                onDismiss = { activeDialog = ActiveDialog.NONE },
+                onToggle = { entry, enabled ->
+                    viewModel.toggleAccessibilityService(entry, enabled)
+                },
+                onOpenSystemAccessibility = {
+                    CredentialRepository.openSystemAccessibilitySettings(context)
                 }
             )
         }
@@ -549,5 +590,90 @@ private fun SelectionRow(
             selected = selected,
             onClick = onClick
         )
+    }
+}
+
+@Composable
+private fun AccessibilityManagerDialog(
+    entries: List<AccessibilityServiceEntry>,
+    onDismiss: () -> Unit,
+    onToggle: (AccessibilityServiceEntry, Boolean) -> Unit,
+    onOpenSystemAccessibility: () -> Unit
+) {
+    SubstituteDialog(
+        onDismissRequest = onDismiss,
+        title = stringResource(R.string.accessibility_compat_title),
+        dismissText = stringResource(R.string.close),
+        onConfirm = null
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (entries.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.accessibility_empty_hint),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                entries.forEach { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggle(entry, !entry.enabled) }
+                            .padding(vertical = 6.dp, horizontal = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        AppPackageIcon(
+                            packageName = entry.provider.packageName,
+                            fallbackIcon = Icons.Rounded.AccessibilityNew
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = entry.provider.displayName,
+                                style = MaterialTheme.typography.bodyLarge,
+                                fontWeight = if (entry.enabled) FontWeight.Bold else FontWeight.Normal
+                            )
+                            Text(
+                                text = entry.provider.packageName,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = entry.enabled,
+                            onCheckedChange = { checked -> onToggle(entry, checked) }
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = AppShape.shapes.cardMedium,
+                color = MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.65f)
+            ) {
+                Column(modifier = Modifier.padding(12.dp)) {
+                    Text(
+                        text = stringResource(R.string.accessibility_limitations_title),
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = stringResource(R.string.accessibility_limitations_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+
+            TextButton(
+                onClick = onOpenSystemAccessibility,
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(stringResource(R.string.accessibility_open_system_settings))
+            }
+        }
     }
 }

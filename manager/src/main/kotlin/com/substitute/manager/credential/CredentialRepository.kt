@@ -40,12 +40,18 @@ data class UnifiedAppCandidate(
         get() = passkeyProvider != null && passwordProvider != null
 }
 
+data class AccessibilityServiceEntry(
+    val provider: ServiceProviderInfo,
+    val enabled: Boolean
+)
+
 data class CredentialSnapshot(
     val hasReadFromSystem: Boolean,
     val currentPasskeyRaw: String?,
     val currentPasswordRaw: String?,
     val passkeyProviders: List<ServiceProviderInfo>,
-    val passwordProviders: List<ServiceProviderInfo>
+    val passwordProviders: List<ServiceProviderInfo>,
+    val accessibilityEntries: List<AccessibilityServiceEntry> = emptyList()
 ) {
     fun resolvePasskeyDisplay(): String? {
         val raw = currentPasskeyRaw?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -92,10 +98,32 @@ object CredentialRepository {
     const val KEY_CREDENTIAL_SERVICE = "credential_service"
     const val KEY_CREDENTIAL_SERVICE_PRIMARY = "credential_service_primary"
     const val KEY_AUTOFILL_SERVICE = "autofill_service"
+    const val KEY_ENABLED_ACCESSIBILITY_SERVICES = "enabled_accessibility_services"
+    const val KEY_ACCESSIBILITY_ENABLED = "accessibility_enabled"
 
     private const val ACTION_CREDENTIAL_PROVIDER_SERVICE = "android.service.credentials.CredentialProviderService"
     private const val ACTION_AUTOFILL_SERVICE = "android.service.autofill.AutofillService"
+    private const val ACTION_ACCESSIBILITY_SERVICE = "android.accessibilityservice.AccessibilityService"
     private const val ACTION_CREDENTIAL_PROVIDER_SETTINGS = "android.settings.CREDENTIAL_PROVIDER"
+
+    private val KNOWN_PASSWORD_MANAGER_PACKAGES = setOf(
+        "com.x8bit.bitwarden",
+        "com.x8bit.bitwarden.beta",
+        "com.kunzisoft.keepass.free",
+        "com.kunzisoft.keepass.libre",
+        "com.kunzisoft.keepass.pro",
+        "keepass2android.keepass2android",
+        "keepass2android.keepass2android_nonet",
+        "com.onepassword.android",
+        "com.agilebits.onepassword",
+        "io.enpass.app",
+        "proton.android.pass",
+        "com.dashlane",
+        "com.lastpass.lpandroid",
+        "com.nordpass.android.app.password.manager",
+        "com.callpod.android_apps.keeper",
+        "com.roboform.android"
+    )
 
     private val COMPONENT_REGEX = Regex("""([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)/(\.?[a-zA-Z0-9_.$]+)""")
 
@@ -181,13 +209,20 @@ object CredentialRepository {
                 currentPasswordRaw = currentPassword
             )
 
+            val accessibilityEntries = loadPasswordManagerAccessibilityServices(
+                context = context,
+                mode = mode,
+                credentialPackages = (passkeys.map { it.packageName } + passwords.map { it.packageName }).toSet()
+            )
+
             Result.success(
                 CredentialSnapshot(
                     hasReadFromSystem = true,
                     currentPasskeyRaw = currentPasskey,
                     currentPasswordRaw = currentPassword,
                     passkeyProviders = passkeys,
-                    passwordProviders = passwords
+                    passwordProviders = passwords,
+                    accessibilityEntries = accessibilityEntries
                 )
             )
         }
@@ -245,6 +280,103 @@ object CredentialRepository {
             r2.isFailure -> r2
             else -> r3
         }
+    }
+
+    suspend fun setAccessibilityServiceEnabled(
+        provider: ServiceProviderInfo,
+        enabled: Boolean,
+        mode: PrivilegeMode
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        AppLogger.log(TAG, "setAccessibilityServiceEnabled -> ${provider.flatten} enabled=$enabled")
+        val currentRaw = PrivilegeExecutor.getSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
+            .getOrElse { return@withContext Result.failure(it) }
+            .orEmpty()
+
+        val existingTokens = currentRaw
+            .split(":")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .toMutableList()
+
+        val fullName = provider.flatten
+        val shortName = provider.componentName.flattenToShortString()
+
+        if (enabled) {
+            val alreadyPresent = existingTokens.any { it == fullName || it == shortName }
+            if (!alreadyPresent) {
+                existingTokens.add(fullName)
+            }
+            val putList = PrivilegeExecutor.putSecureSetting(
+                KEY_ENABLED_ACCESSIBILITY_SERVICES,
+                existingTokens.joinToString(":"),
+                mode
+            )
+            if (putList.isFailure) return@withContext putList
+            PrivilegeExecutor.putSecureSetting(KEY_ACCESSIBILITY_ENABLED, "1", mode)
+        } else {
+            existingTokens.removeAll { it == fullName || it == shortName }
+            if (existingTokens.isEmpty()) {
+                PrivilegeExecutor.deleteSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
+            } else {
+                PrivilegeExecutor.putSecureSetting(
+                    KEY_ENABLED_ACCESSIBILITY_SERVICES,
+                    existingTokens.joinToString(":"),
+                    mode
+                )
+            }
+        }
+    }
+
+    fun openSystemAccessibilitySettings(context: Context): Boolean {
+        val candidates = listOf(
+            Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val started = runCatching {
+                context.startActivity(intent)
+                true
+            }.getOrDefault(false)
+            if (started) {
+                AppLogger.log(TAG, "Opened system accessibility settings: ${intent.action}")
+                return true
+            }
+        }
+        return false
+    }
+
+    private suspend fun loadPasswordManagerAccessibilityServices(
+        context: Context,
+        mode: PrivilegeMode,
+        credentialPackages: Set<String>
+    ): List<AccessibilityServiceEntry> {
+        val pm = context.packageManager
+        val allowedPackages = credentialPackages + KNOWN_PASSWORD_MANAGER_PACKAGES
+
+        val localServices = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE)
+        val privilegedServices = queryPrivilegedServices(pm, mode, ACTION_ACCESSIBILITY_SERVICE)
+
+        val candidateServices = (localServices + privilegedServices)
+            .filter { it.packageName in allowedPackages }
+            .distinctBy { it.flatten }
+            .sortedBy { it.appName.lowercase() }
+
+        val enabledRaw = PrivilegeExecutor.getSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
+            .getOrNull()
+            .orEmpty()
+        val enabledSet = enabledRaw.split(":").map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+
+        val entries = candidateServices.map { svc ->
+            val isEnabled = svc.flatten in enabledSet || svc.componentName.flattenToShortString() in enabledSet
+            AccessibilityServiceEntry(provider = svc, enabled = isEnabled)
+        }
+
+        AppLogger.log(
+            TAG,
+            "Password manager accessibility services -> count=${entries.size} ${entries.map { "${it.provider.flatten}=${it.enabled}" }}"
+        )
+        return entries
     }
 
     fun openSystemCredentialSettings(context: Context): Boolean {

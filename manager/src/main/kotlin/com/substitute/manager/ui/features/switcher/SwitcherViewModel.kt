@@ -4,6 +4,7 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.substitute.manager.R
+import com.substitute.manager.credential.AccessibilityServiceEntry
 import com.substitute.manager.credential.CredentialRepository
 import com.substitute.manager.credential.CredentialSnapshot
 import com.substitute.manager.credential.ServiceProviderInfo
@@ -180,6 +181,22 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
                 result = result,
                 successMsg = context.getString(R.string.clear_all_success)
             )
+        }
+    }
+
+    fun toggleAccessibilityService(entry: AccessibilityServiceEntry, enabled: Boolean) {
+        val context = getApplication<Application>()
+        val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
+        viewModelScope.launch {
+            _uiState.update { it.copy(isLoading = true) }
+            val result = CredentialRepository.setAccessibilityServiceEnabled(entry.provider, enabled, mode)
+            val msg = if (enabled) {
+                context.getString(R.string.accessibility_enabled_success, entry.provider.appName)
+            } else {
+                context.getString(R.string.accessibility_disabled_success, entry.provider.appName)
+            }
+            handleWriteResult(result = result, successMsg = msg)
         }
     }
 

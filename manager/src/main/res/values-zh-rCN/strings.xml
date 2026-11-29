@@ -89,4 +89,15 @@
     <string name="log_cleared">已清空日志</string>
     <string name="log_export_success">日志文件导出成功</string>
     <string name="log_export_failed">日志导出失败：%1$s</string>
+
+    <string name="accessibility_compat_title">无障碍填充（兼容模式）</string>
+    <string name="accessibility_none_installed">未检测到支持无障碍填充的密码管理器</string>
+    <string name="accessibility_none_enabled">未开启（仅部分密码管理器支持）</string>
+    <string name="accessibility_enabled_list">已开启：%1$s</string>
+    <string name="accessibility_enabled_success">已开启 %1$s 的无障碍填充服务</string>
+    <string name="accessibility_disabled_success">已关闭 %1$s 的无障碍填充服务</string>
+    <string name="accessibility_empty_hint">未检测到自带无障碍服务的密码管理器（Google、小米自带密码管理等不提供无障碍填充；Bitwarden、KeePassDX、1Password、Enpass 等支持）。</string>
+    <string name="accessibility_limitations_title">局限性说明</string>
+    <string name="accessibility_limitations_body">1. 此开关控制的是 Android 系统无障碍服务，仅对内置无障碍填充的密码管理器生效；部分应用首次开启可能还需在自身设置中勾选启用。\n2. 仅用于缓解非标准登录页不弹原生下拉框的问题，对纯自绘安全键盘或主动屏蔽无障碍的应用（如部分银行、支付、游戏）仍无效。\n3. 极少数应用可能检测无障碍状态，如遇提示可随时在此一键关闭。</string>
+    <string name="accessibility_open_system_settings">打开系统无障碍设置</string>
 </resources>
