@@ -72,17 +72,12 @@
     <string name="privilege_mode_shizuku">Shizuku</string>
     <string name="privilege_mode_root">Root</string>
 
-    <string name="about_subtitle">Version %1$s (%2$d) · Tap for app details &amp; license</string>
-    <string name="about_github_title">GitHub repository</string>
-    <string name="about_github_subtitle">View source code, docs, and report issues</string>
-    <string name="about_releases_title">Releases</string>
-    <string name="about_releases_subtitle">Check GitHub Releases for the latest version</string>
-    <string name="about_dialog_title">About Substitute</string>
-    <string name="about_dialog_description">A lightweight Android switcher for Passkey providers, Password managers (Autofill), and accessibility autofill compatibility via Shizuku or Root.</string>
-    <string name="about_dialog_meta">Version: %1$s (%2$d)\nPackage: %3$s</string>
-    <string name="about_dialog_license">License: Mozilla Public License 2.0 (MPL-2.0)\nCredits: Stellar, Shizuku API, libsu, Capsule</string>
-    <string name="about_open_github">Open GitHub</string>
-    <string name="open_link_failed">No browser found to open link</string>
+    <string name="about_github_title">GitHub</string>
+    <string name="about_github_subtitle">Crabapple23/Communication-Key-Management</string>
+    <string name="about_dialog_description">Passkey &amp; Password manager switcher powered by Shizuku / Root.</string>
+    <string name="about_dialog_meta">v%1$s (%2$d) · MPL-2.0</string>
+    <string name="about_open_github">GitHub</string>
+    <string name="open_link_failed">Unable to open browser</string>
 
     <string name="log_view_title">Diagnostic logs</string>
     <string name="log_view_subtitle">Inspect privilege, settings, and provider query logs</string>
@@ -107,7 +102,7 @@
     <string name="accessibility_enabled_success">Enabled accessibility autofill for %1$s</string>
     <string name="accessibility_disabled_success">Disabled accessibility autofill for %1$s</string>
     <string name="accessibility_empty_hint">No installed password managers expose an Android Accessibility Service (built-in managers like Google or MIUI do not provide one; supported by Bitwarden, KeePassDX, 1Password, Enpass, etc.).</string>
-    <string name="accessibility_limitations_title">Limitations</string>
-    <string name="accessibility_limitations_body">1. Toggles the Android system Accessibility Service for the password manager; some apps also require enabling autofill inside their own settings.\n2. Helps on non-standard login screens where native autofill does not trigger, but still cannot fill custom secure keyboards or apps that block accessibility (e.g., some banking/payment/game apps).\n3. A few apps may warn when accessibility services are active; you can toggle it off here anytime.</string>
+    <string name="accessibility_limitations_title">Note</string>
+    <string name="accessibility_limitations_body">• Controls Android system Accessibility Service; some managers also need enabling inside their own settings.\n• Cannot fill custom secure keyboards or apps that block accessibility.\n• Toggle off here anytime if an app warns about accessibility.</string>
     <string name="accessibility_open_system_settings">Open system accessibility settings</string>
 </resources>

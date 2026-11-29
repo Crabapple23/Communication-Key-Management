@@ -29,7 +29,6 @@ import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -86,7 +85,6 @@ fun SettingsScreen(
     var logSnapshot by remember { mutableStateOf("") }
 
     val githubRepoUrl = "https://github.com/Crabapple23/Communication-Key-Management"
-    val githubReleasesUrl = "$githubRepoUrl/releases"
 
     fun openUrl(url: String) {
         val opened = runCatching {
@@ -278,11 +276,7 @@ fun SettingsScreen(
                     GroupedActionRow(
                         icon = Icons.Rounded.Info,
                         title = stringResource(R.string.app_name),
-                        subtitle = stringResource(
-                            R.string.about_subtitle,
-                            BuildConfig.VERSION_NAME,
-                            BuildConfig.VERSION_CODE
-                        ),
+                        subtitle = "v${BuildConfig.VERSION_NAME}",
                         onClick = { showAboutDialog = true }
                     )
                     GroupedCardDivider()
@@ -292,13 +286,6 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.about_github_subtitle),
                         onClick = { openUrl(githubRepoUrl) }
                     )
-                    GroupedCardDivider()
-                    GroupedActionRow(
-                        icon = Icons.Rounded.NewReleases,
-                        title = stringResource(R.string.about_releases_title),
-                        subtitle = stringResource(R.string.about_releases_subtitle),
-                        onClick = { openUrl(githubReleasesUrl) }
-                    )
                 }
             }
         }
@@ -307,7 +294,7 @@ fun SettingsScreen(
     if (showAboutDialog) {
         SubstituteDialog(
             onDismissRequest = { showAboutDialog = false },
-            title = stringResource(R.string.about_dialog_title),
+            title = stringResource(R.string.app_name),
             confirmText = stringResource(R.string.about_open_github),
             dismissText = stringResource(R.string.close),
             onConfirm = {
@@ -315,7 +302,7 @@ fun SettingsScreen(
                 openUrl(githubRepoUrl)
             }
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = stringResource(R.string.about_dialog_description),
                     style = MaterialTheme.typography.bodyMedium,
@@ -325,15 +312,8 @@ fun SettingsScreen(
                     text = stringResource(
                         R.string.about_dialog_meta,
                         BuildConfig.VERSION_NAME,
-                        BuildConfig.VERSION_CODE,
-                        BuildConfig.APPLICATION_ID
+                        BuildConfig.VERSION_CODE
                     ),
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Text(
-                    text = stringResource(R.string.about_dialog_license),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
