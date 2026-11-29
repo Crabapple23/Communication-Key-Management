@@ -356,29 +356,39 @@ object PrivilegeExecutor {
             return@withLock current
         }
 
+        val args = buildUserServiceArgs()
         val deferred = CompletableDeferred<ICommandService>()
         val connection = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
                 val service = ICommandService.Stub.asInterface(binder)
+                if (deferred.isCompleted) {
+                    runCatching { Shizuku.unbindUserService(args, this, true) }
+                    return
+                }
                 if (service != null) {
                     cachedService = service
-                    if (!deferred.isCompleted) {
-                        deferred.complete(service)
+                    if (!deferred.complete(service)) {
+                        if (cachedService === service) {
+                            cachedService = null
+                        }
+                        runCatching { Shizuku.unbindUserService(args, this, true) }
                     }
-                } else if (!deferred.isCompleted) {
+                } else {
                     deferred.completeExceptionally(IllegalStateException("Invalid Shizuku UserService binder"))
                 }
             }
 
             override fun onServiceDisconnected(name: ComponentName?) {
-                cachedService = null
-                activeConnection = null
+                if (activeConnection === this) {
+                    cachedService = null
+                    activeConnection = null
+                }
             }
         }
 
         activeConnection = connection
         withContext(Dispatchers.Main) {
-            Shizuku.bindUserService(buildUserServiceArgs(), connection)
+            Shizuku.bindUserService(args, connection)
         }
 
         try {
@@ -386,8 +396,11 @@ object PrivilegeExecutor {
                 deferred.await()
             }
         } catch (t: Throwable) {
-            activeConnection = null
-            cachedService = null
+            if (activeConnection === connection) {
+                activeConnection = null
+                cachedService = null
+            }
+            runCatching { Shizuku.unbindUserService(args, connection, true) }
             throw t
         }
     }

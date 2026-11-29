@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 data class SwitcherUiState(
     val privilegeStatus: PrivilegeStatus = PrivilegeStatus.Unavailable(
@@ -45,6 +47,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     )
     val uiState: StateFlow<SwitcherUiState> = _uiState.asStateFlow()
 
+    private val writeMutex = Mutex()
     private var refreshJob: Job? = null
     private var lastRefreshTimeMs: Long = 0L
 
@@ -53,6 +56,7 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun refresh(force: Boolean = false) {
+        if (writeMutex.isLocked) return
         val now = System.currentTimeMillis()
         if (!force && refreshJob?.isActive == true) return
         if (!force && now - lastRefreshTimeMs < 400L) return
@@ -130,83 +134,74 @@ class SwitcherViewModel(application: Application) : AndroidViewModel(application
 
     fun setPasskeyProvider(provider: ServiceProviderInfo?) {
         val context = getApplication<Application>()
-        val mode = ThemePreferences.privilegeMode.value
-        refreshJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        launchWrite { mode ->
             val result = CredentialRepository.setPasskeyProvider(provider, mode)
-            handleWriteResult(
-                result = result,
-                successMsg = if (provider == null) {
-                    context.getString(R.string.passkey_cleared)
-                } else {
-                    context.getString(R.string.passkey_updated, provider.appName)
-                }
-            )
+            val msg = if (provider == null) {
+                context.getString(R.string.passkey_cleared)
+            } else {
+                context.getString(R.string.passkey_updated, provider.appName)
+            }
+            result to msg
         }
     }
 
     fun setPasswordManager(provider: ServiceProviderInfo?) {
         val context = getApplication<Application>()
-        val mode = ThemePreferences.privilegeMode.value
-        refreshJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        launchWrite { mode ->
             val result = CredentialRepository.setPasswordManager(provider, mode)
-            handleWriteResult(
-                result = result,
-                successMsg = if (provider == null) {
-                    context.getString(R.string.password_manager_cleared)
-                } else {
-                    context.getString(R.string.password_manager_updated, provider.appName)
-                }
-            )
+            val msg = if (provider == null) {
+                context.getString(R.string.password_manager_cleared)
+            } else {
+                context.getString(R.string.password_manager_updated, provider.appName)
+            }
+            result to msg
         }
     }
 
     fun unifyToApp(candidate: UnifiedAppCandidate) {
         val context = getApplication<Application>()
-        val mode = ThemePreferences.privilegeMode.value
-        refreshJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        launchWrite { mode ->
             val result = CredentialRepository.unifyToApp(candidate, mode)
             val msg = when {
                 candidate.supportsBoth -> context.getString(R.string.unified_both_success, candidate.appName)
                 candidate.passkeyProvider != null -> context.getString(R.string.unified_passkey_only, candidate.appName)
                 else -> context.getString(R.string.unified_password_only, candidate.appName)
             }
-            handleWriteResult(result = result, successMsg = msg)
+            result to msg
         }
     }
 
     fun clearAll() {
         val context = getApplication<Application>()
-        val mode = ThemePreferences.privilegeMode.value
-        refreshJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        launchWrite { mode ->
             val result = CredentialRepository.clearAll(mode)
-            handleWriteResult(
-                result = result,
-                successMsg = context.getString(R.string.clear_all_success)
-            )
+            result to context.getString(R.string.clear_all_success)
         }
     }
 
     fun toggleAccessibilityService(entry: AccessibilityServiceEntry, enabled: Boolean) {
         val context = getApplication<Application>()
-        val mode = ThemePreferences.privilegeMode.value
-        refreshJob?.cancel()
-        viewModelScope.launch {
-            _uiState.update { it.copy(isLoading = true) }
+        launchWrite { mode ->
             val result = CredentialRepository.setAccessibilityServiceEnabled(entry.provider, enabled, mode)
             val msg = if (enabled) {
                 context.getString(R.string.accessibility_enabled_success, entry.provider.appName)
             } else {
                 context.getString(R.string.accessibility_disabled_success, entry.provider.appName)
             }
-            handleWriteResult(result = result, successMsg = msg)
+            result to msg
+        }
+    }
+
+    private fun launchWrite(action: suspend (PrivilegeMode) -> Pair<Result<Unit>, String>) {
+        val mode = ThemePreferences.privilegeMode.value
+        refreshJob?.cancel()
+        viewModelScope.launch {
+            writeMutex.withLock {
+                refreshJob?.cancel()
+                _uiState.update { it.copy(isLoading = true) }
+                val (result, successMsg) = action(mode)
+                handleWriteResult(result = result, successMsg = successMsg)
+            }
         }
     }
 

@@ -346,6 +346,7 @@ fun SwitcherScreen(
         ActiveDialog.ACCESSIBILITY_MANAGER -> {
             AccessibilityManagerDialog(
                 entries = uiState.snapshot.accessibilityEntries,
+                isLoading = uiState.isLoading,
                 onDismiss = { activeDialog = ActiveDialog.NONE },
                 onToggle = { entry, enabled ->
                     viewModel.toggleAccessibilityService(entry, enabled)
@@ -596,6 +597,7 @@ private fun SelectionRow(
 @Composable
 private fun AccessibilityManagerDialog(
     entries: List<AccessibilityServiceEntry>,
+    isLoading: Boolean,
     onDismiss: () -> Unit,
     onToggle: (AccessibilityServiceEntry, Boolean) -> Unit,
     onOpenSystemAccessibility: () -> Unit
@@ -618,7 +620,7 @@ private fun AccessibilityManagerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { onToggle(entry, !entry.enabled) }
+                            .clickable(enabled = !isLoading) { onToggle(entry, !entry.enabled) }
                             .padding(vertical = 6.dp, horizontal = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -642,6 +644,7 @@ private fun AccessibilityManagerDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Switch(
                             checked = entry.enabled,
+                            enabled = !isLoading,
                             onCheckedChange = { checked -> onToggle(entry, checked) }
                         )
                     }

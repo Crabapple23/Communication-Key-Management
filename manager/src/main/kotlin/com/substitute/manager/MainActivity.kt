@@ -105,7 +105,9 @@ class MainActivity : ComponentActivity() {
         Shizuku.removeBinderReceivedListener(binderReceivedListener)
         Shizuku.removeBinderDeadListener(binderDeadListener)
         Shizuku.removeRequestPermissionResultListener(permissionResultListener)
-        PrivilegeExecutor.releaseShizukuService()
+        if (!isChangingConfigurations) {
+            PrivilegeExecutor.releaseShizukuService()
+        }
     }
 }
 

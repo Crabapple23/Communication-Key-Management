@@ -152,14 +152,14 @@ object CredentialRepository {
 
             if (privilegeMode != null) {
                 coroutineScope {
-                    val pkDeferred = if (localPasskeys.isEmpty()) {
-                        async { queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE) }
-                    } else null
-                    val pwDeferred = if (localPasswords.isEmpty()) {
-                        async { queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE) }
-                    } else null
-                    pkDeferred?.await()?.let { privilegedPasskeys += it }
-                    pwDeferred?.await()?.let { privilegedPasswords += it }
+                    val pkDeferred = async {
+                        queryPrivilegedServices(pm, privilegeMode, ACTION_CREDENTIAL_PROVIDER_SERVICE)
+                    }
+                    val pwDeferred = async {
+                        queryPrivilegedServices(pm, privilegeMode, ACTION_AUTOFILL_SERVICE)
+                    }
+                    privilegedPasskeys += pkDeferred.await()
+                    privilegedPasswords += pwDeferred.await()
                 }
             }
 
@@ -391,7 +391,9 @@ object CredentialRepository {
         } else {
             existingTokens.removeAll { it == fullName || it == shortName }
             if (existingTokens.isEmpty()) {
-                PrivilegeExecutor.deleteSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
+                val deleteList = PrivilegeExecutor.deleteSecureSetting(KEY_ENABLED_ACCESSIBILITY_SERVICES, mode)
+                if (deleteList.isFailure) return@withContext deleteList
+                PrivilegeExecutor.putSecureSetting(KEY_ACCESSIBILITY_ENABLED, "0", mode)
             } else {
                 PrivilegeExecutor.putSecureSetting(
                     KEY_ENABLED_ACCESSIBILITY_SERVICES,
@@ -431,11 +433,7 @@ object CredentialRepository {
         val allowedPackages = credentialPackages + KNOWN_PASSWORD_MANAGER_PACKAGES
 
         val localServices = queryLocalServices(pm, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
-        val privilegedServices = if (localServices.isEmpty()) {
-            queryPrivilegedServices(pm, mode, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
-        } else {
-            emptyList()
-        }
+        val privilegedServices = queryPrivilegedServices(pm, mode, ACTION_ACCESSIBILITY_SERVICE, allowedPackages)
 
         val candidateServices = (localServices + privilegedServices)
             .distinctBy { it.flatten }
